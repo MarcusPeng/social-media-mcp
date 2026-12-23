@@ -360,7 +360,7 @@ Not yet tried on the real Facebook:
 
 ### Other systems
 
-The real services were used only from macOS. On Linux and Windows, the automated tests passed for the last version without Facebook. For the version with Facebook, they were run only on macOS when this was written. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built and started with invented settings, but never used with a real account.
+The real services were used only from macOS. The automated tests, which include Facebook, passed on macOS, Linux and Windows. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux and macOS, starts, and refuses to run without settings, but was never used with a real account.
 
 ## Security
 
