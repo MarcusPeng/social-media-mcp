@@ -1,23 +1,24 @@
 import * as z from "zod/v4";
-import { type Clock, graph, idOf, isObject, type Params, refOf, rowsOf } from "./api.ts";
+import { type Clock, graph, idOf, isObject, type Json, type Params, refOf, rowsOf } from "./api.ts";
 import type { Config } from "./config.ts";
-import { ApiError, ToolError } from "./errors.ts";
-import { checkPart, id, mediaParams, normalized, optionParams, type Part, part } from "./post.ts";
+import { ApiError, causeOf, isMissing, ToolError } from "./errors.ts";
+import { checkPart, id, mediaParams, normalized, optionParams, type Part, part, quotingPart } from "./post.ts";
+import { readOwnItem } from "./read.ts";
 import { requireScopes, type Session, sha256 } from "./session.ts";
 import type { PartState, Receipt, Store } from "./store.ts";
 
-const parts = z.array(part).min(1).max(12).describe("Posted in order. Each later part replies to the one before it.");
+const partsOf = <S extends z.ZodType>(item: S) => z.array(item).min(1).max(12).describe("Posted in order. Each later part replies to the one before it.");
 export const control = {
   mode: z.enum(["preview", "execute"]).optional().describe("Default preview, which sends nothing"),
   preview_id: z.string().max(64).optional().describe("For execute: the preview_id returned for these exact arguments"),
 };
 
 export const writeSchemas = {
-  publish_post: z.strictObject({ parts, ...control }),
+  publish_post: z.strictObject({ parts: partsOf(quotingPart), ...control }),
   reply_to_post: z.strictObject({
     post_id: id.describe("A main post of this account"),
     reply_id: id.optional().describe("A reply under that post. Without it, the reply goes to the post itself."),
-    parts,
+    parts: partsOf(part),
     ...control,
   }),
 };
@@ -72,6 +73,7 @@ export function plan(config: Config, operation: Operation, args: WriteArgs): Pla
     reply_id: args.reply_id,
     text: normalized(root.text ?? ""),
     media: root.media?.map(({ url }) => url),
+    quote_post_id: root.quote_post_id,
     attachment: root.text || root.media ? undefined : (root.gif_attachment ?? root.text_attachment),
   };
   // The account name is only a label. The user ID is what binds a preview to one account.
@@ -83,8 +85,12 @@ export async function publish(context: Context, open: () => Promise<Session>, op
   const planned = plan(context.config, operation, args);
   if (args.mode !== "execute") {
     if (args.preview_id !== undefined) throw new ToolError("INVALID_ARGUMENTS", "preview_id goes with mode=execute.");
-    const { username } = await open();
-    return { locked: true, preview_id: planned.previewId, username, scope: planned.scope, executed: false };
+    const session = await open();
+    const quoted = await quotedPosts(session, args.parts);
+    return {
+      locked: true, preview_id: planned.previewId, username: session.username, scope: planned.scope, executed: false,
+      ...(quoted.length ? { quoted_posts: quoted } : {}),
+    };
   }
   if (args.preview_id !== planned.previewId) {
     throw new ToolError(
@@ -116,6 +122,22 @@ async function verifyTarget(session: Session, args: WriteArgs): Promise<void> {
   if (idOf(reply["id"]) !== args.reply_id || reply["is_reply"] !== true || refOf(reply["root_post"]) !== args.post_id) {
     throw outside();
   }
+}
+
+/** The posts to be quoted, after checking that each one is this account's own. */
+async function quotedPosts(session: Session, items: Part[], wanted = (_index: number) => true): Promise<Json[]> {
+  const quoted: Json[] = [];
+  for (const [index, { quote_post_id: quoteId }] of items.entries()) {
+    if (!quoteId || !wanted(index)) continue;
+    try {
+      const { text, media_type, timestamp, permalink } = await readOwnItem(session, quoteId, "quoted");
+      quoted.push({ part: index + 1, id: quoteId, media_type, text, timestamp, permalink });
+    } catch (error) {
+      if (!isMissing(error) && (error as ToolError).code !== "OUTSIDE_ACCOUNT_OR_INVALID_TARGET") throw error;
+      throw new ToolError("OUTSIDE_ACCOUNT_OR_INVALID_TARGET", "quote_post_id must be an existing post of this account. Posts of others cannot be quoted, nor can reposts.", { cause: causeOf(error) });
+    }
+  }
+  return quoted;
 }
 
 async function verifyGeoGating(session: Session, items: Part[]): Promise<void> {
@@ -151,6 +173,8 @@ async function execute(context: Context, session: Session, operation: Operation,
     const state = resume ? receipt!.parts[index]! : {};
     return !state.postId && !state.publishing;
   });
+  // Not for parts that were sent already, so that a lost answer can be settled even if the quoted post is gone.
+  await quotedPosts(session, planned.parts, (index) => unsent[index]!);
   const open = unsent.filter(Boolean).length;
   const newPosts = operation === "publish_post" && unsent[0] ? 1 : 0;
   await verifyQuota(session, [
@@ -207,7 +231,7 @@ async function execute(context: Context, session: Session, operation: Operation,
       error: { uncertain: "PUBLISH_UNCERTAIN", partial: "PARTIALLY_PUBLISHED", failed: "PUBLISH_FAILED" }[
         current.outcome as "uncertain" | "partial" | "failed"
       ],
-      cause: error instanceof ToolError ? { code: error.code, message: error.message, ...error.details } : { code: "LOCAL_ERROR" },
+      cause: causeOf(error),
       next_step: next,
     };
   }

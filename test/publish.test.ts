@@ -246,3 +246,48 @@ test("the account's own secrets cannot be posted, but ordinary words can", async
   assert.equal((await app.write("publish_post", say("The bearer of an access_token"))).body["completed"], true);
   assert.equal(fake.posts.size, 1);
 });
+
+test("own posts can be quoted, and the preview shows them", async (t) => {
+  const { fake, app } = await setup(t);
+  const quoted = fake.addPost(ALICE, "Worth quoting");
+  const args = { parts: [{ text: "As I said", quote_post_id: quoted.id }] };
+  const preview = (await app.call("publish_post", args)).body;
+  assert.deepEqual(preview["quoted_posts"].map(({ part, id, text }: any) => [part, id, text]), [[1, quoted.id, "Worth quoting"]]);
+  const [id] = (await app.write("publish_post", args)).body["confirmed_ids"];
+  assert.deepEqual((await app.call("get_post", { post_id: id })).body["quoted_post"], { id: quoted.id });
+  // The same words about another post are different content.
+  const other = fake.addPost(ALICE, "Also good");
+  assert.equal((await app.write("publish_post", { parts: [{ text: "As I said", quote_post_id: other.id }] })).body["completed"], true);
+});
+
+test("posts of others, reposts and missing posts are not quoted", async (t) => {
+  const { fake, app } = await setup(t);
+  const mine = fake.addPost(ALICE, "Mine");
+  const repost = fake.addPost(ALICE, "Shared");
+  repost.repost = true;
+  for (const quote_post_id of [fake.addPost(BOB, "Theirs").id, fake.addPost(BOB, "Reply", mine).id, repost.id, "12345"]) {
+    const { body } = await app.call("publish_post", { parts: [{ text: "Look", quote_post_id }] });
+    assert.equal(body["error"], "OUTSIDE_ACCOUNT_OR_INVALID_TARGET");
+    assert.match(body["message"], /quote_post_id must be/);
+  }
+  const args = { parts: [{ text: "Look", quote_post_id: mine.id }] };
+  const { preview_id } = (await app.call("publish_post", args)).body;
+  mine.user = BOB;
+  assert.equal((await app.call("publish_post", { ...args, mode: "execute", preview_id })).body["error"], "OUTSIDE_ACCOUNT_OR_INVALID_TARGET");
+  assert.equal(fake.containers.size, 0);
+  assert.equal((await app.call("reply_to_post", { post_id: repost.id, parts: [{ text: "No", quote_post_id: repost.id }] })).isError, true);
+});
+
+test("a lost answer is settled even if the quoted post is gone", async (t) => {
+  const { fake, app } = await setup(t);
+  const quoted = fake.addPost(ALICE, "Quoted");
+  const args = { parts: [{ text: "Quote", quote_post_id: quoted.id }] };
+  const { preview_id } = (await app.call("publish_post", args)).body;
+  const execute = () => app.call("publish_post", { ...args, mode: "execute", preview_id });
+  fake.after = (call) => (isPublish(call) ? "drop" : undefined);
+  assert.equal((await execute()).body["error"], "PUBLISH_UNCERTAIN");
+  fake.after = () => undefined;
+  fake.posts.delete(quoted.id);
+  assert.equal((await execute()).body["completed"], true);
+  assert.deepEqual(texts(fake), ["Quote"]);
+});

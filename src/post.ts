@@ -60,7 +60,9 @@ export const part = z.strictObject({
   gif_attachment: z.strictObject({ gif_id: z.string().min(1).max(256), provider: z.literal("GIPHY") }).optional(),
 });
 
-export type Part = z.infer<typeof part>;
+export const quotingPart = part.extend({ quote_post_id: id.optional().describe("A post of this account to quote") });
+
+export type Part = z.infer<typeof quotingPart>;
 export type Media = NonNullable<Part["media"]>[number];
 
 const EMOJI = /\p{Emoji_Presentation}|\p{Regional_Indicator}|\uFE0F|\u20E3/u;
@@ -116,6 +118,7 @@ export function checkPart(item: Part, place: { reply: boolean; only: boolean }):
   if (item.poll_attachment?.option_d && !item.poll_attachment.option_c) throw invalid("option_d needs option_c.");
 
   const attached = [item.poll_attachment, item.gif_attachment, attachment, item.link_attachment].filter(Boolean).length;
+  if (item.quote_post_id && item.link_attachment) throw invalid("A quote cannot be combined with a link attachment.");
   const linkWithText = attached === 2 && attachment && item.link_attachment && !attachment.link_attachment_url;
   if (media.length ? attached > 0 : attached > 1 && !linkWithText) throw invalid("These attachments cannot be combined.");
   if (item.is_spoiler_media && !media.length) throw invalid("is_spoiler_media needs media.");
@@ -133,7 +136,7 @@ export function checkPart(item: Part, place: { reply: boolean; only: boolean }):
   const everything = [text, attachment?.plaintext ?? "", ...links].join("\n");
   for (const [link] of everything.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"]+/gi)) links.add(link);
   if (links.size > 5) throw invalid("Threads allows at most 5 different links.");
-  // Threads turns a link to a Threads post into a quote, which this server does not offer.
+  // Threads turns a link to a Threads post into a quote. Quotes go through quote_post_id, which is checked.
   if (/(?:^|[^a-z0-9-])threads\.(?:com|net)\//i.test(everything)) throw invalid("Links to Threads posts are not allowed.");
   checkSpans(item.text_entities, text);
   checkSpans(attachment?.text_with_styling_info, attachment?.plaintext ?? "");

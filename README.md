@@ -15,12 +15,17 @@ This is an independent project, not made or endorsed by Meta. You need your own 
 |---|---|
 | `get_profile` | Profile and token expiry |
 | `get_posts`, `get_post` | The account's own posts |
-| `get_replies` | Replies under one of its posts |
+| `get_replies` | Replies under one of its posts, or those waiting for approval |
+| `get_my_replies` | Replies the account wrote |
+| `get_publishing_limits` | Posts, replies and deletions used in 24 hours, and the totals |
 | `get_post_insights`, `get_account_insights` | Metrics |
 | `get_trending_topics` | Trending topics for BR, JP, TW, US or VN |
-| `publish_post` | Publish a post or a thread of up to 12 parts |
+| `publish_post` | Publish a post or a thread of up to 12 parts. Can quote one of the account's own posts |
 | `reply_to_post` | Reply under one of the account's own main posts |
+| `manage_reply` | Hide, unhide, approve or ignore a reply under one of its main posts |
 | `delete_post` | Permanently delete one of the account's own posts or replies |
+
+Lists return `has_more` and a `cursor` for the next page. Threads does not say whether there is a next page, so the server looks for one more item, which takes an extra request. A `cursor` works only with the same other arguments.
 
 ## Setup
 
@@ -129,6 +134,17 @@ The `preview_id` covers the account and every argument, so it does not work for 
 | `DUPLICATE_ALREADY_PUBLISHED` | The same opening was sent to the same target in the last 30 days |
 
 Text may have 500 characters. Like Threads, the server counts each emoji as its number of UTF-8 bytes. Media must be at a public HTTPS address without a query string. Links to Threads posts are refused, because Threads turns them into quotes.
+
+To quote, give a part of `publish_post` a `quote_post_id`. Only the account's own posts and replies can be quoted. The preview shows the quoted post under `quoted_posts`.
+
+## Managing replies
+
+`manage_reply` takes the `post_id` of a main post, the `reply_id` and an `action`, and works in the same two steps. The preview shows the reply and its current status.
+
+- `hide` and `unhide` work on replies directly under the post. Threads applies them to everything under that reply too.
+- `approve` and `ignore` are for replies waiting for approval. Find them with `get_replies`, `scope: "pending_replies"` and, if wanted, `approval_status`. An ignored reply can still be approved.
+
+Every change needs a new preview, so an old one cannot undo a newer change. After `MANAGE_UNCERTAIN`, repeat the same call: the server reads the status and sends the request again only if it is needed. This tool needs `threads_read_replies` and `threads_manage_replies`.
 
 ## Deleting
 
