@@ -22,7 +22,8 @@ const part = z.strictObject({
     }))
     .min(1)
     .max(20)
-    .optional(),
+    .optional()
+    .describe("X documents up to 20 images. Other clients stop at 4, because X used to refuse more"),
 });
 type Part = z.infer<typeof part>;
 
@@ -94,6 +95,16 @@ function readable({ text = "", media = [] }: Part, index: number): Json {
 }
 
 const isLost = (state: PartState) => state.sent !== undefined && !state.postId;
+
+/**
+ * X names the problem when it checks a request. A 403 without a name can come after the post was made: for a copy of a
+ * post that X already has, or while its spam filter holds the post back and shows it later.
+ */
+const isRefusal = (error: unknown): boolean => {
+  if (!(error instanceof ApiError) || !error.rejected) return false;
+  const { http_status: status, type } = (error.details["meta"] ?? {}) as Json;
+  return status !== 403 || String(type).includes("/problems/");
+};
 const idsOf = (receipt: Receipt) => receipt.parts.flatMap(({ postId }) => postId ?? []);
 
 export async function publish(context: Context, open: () => Promise<Account>, args: z.infer<typeof publishSchema>): Promise<Json> {
@@ -205,7 +216,7 @@ async function execute(context: Context, account: Account, parts: Part[], previe
         save(receipt);
         state.postId = await send(account, item, state.sent).catch((error: unknown) => {
           // Only a clear refusal proves that nothing was posted.
-          if (error instanceof ApiError && error.rejected) delete state.sent;
+          if (isRefusal(error)) delete state.sent;
           throw error;
         });
         save(receipt);
@@ -280,7 +291,6 @@ async function download(url: string): Promise<Blob> {
 async function upload(session: Session, image: Blob, altText: string | undefined): Promise<string> {
   const form = new FormData();
   form.set("media_category", "tweet_image");
-  form.set("media_type", image.type);
   form.set("media", image, `image.${image.type.split("/")[1]}`);
   const { id: mediaId } = dataOf(await request("POST", "media/upload", session.authorization, { body: form, timeoutMs: 2 * MINUTE }));
   if (typeof mediaId !== "string" || !id.safeParse(mediaId).success) throw unexpected("no valid media ID");

@@ -37,6 +37,16 @@ export const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const problem = (status: number, kind: string, detail: string, more: Record<string, unknown> = {}): Reply =>
   ({ status, headers: { "x-request-id": "fake-request" }, body: { type: `https://api.x.com/2/problems/${kind}`, title: kind, detail, status, ...more } });
 
+/** Refusals as X's users reported them. A 403 like this names no problem type. */
+export const forbidden = (detail: string): Reply => ({ status: 403, body: { detail, type: "about:blank", title: "Forbidden", status: 403 } });
+export const DUPLICATE = forbidden("You are not allowed to create a Tweet with duplicate content.");
+export const HELD_BACK = forbidden("Your account is not permitted to access this feature.");
+export const TOO_MANY: Reply = {
+  status: 429, headers: { "retry-after": "60" },
+  body: { title: "Too Many Requests", type: "about:blank", status: 429, detail: "Rate limit reached.", limit_scope: "user", limit_window: "15m", limit: 100, remaining: 0, retry_after: 60 },
+};
+export const NO_CREDITS = problem(402, "credits-depleted", "Your account has no credits.", { billing_url: "https://console.x.com" });
+
 /** An in-memory X that answers as documented on 2026-12-24. No test ever reaches the real one. */
 export class FakeX {
   now = Date.UTC(2030, 0, 10, 12);
@@ -169,7 +179,9 @@ export class FakeX {
 
   private includes(posts: FakePost[], query: URLSearchParams) {
     return {
-      media: posts.flatMap(({ media }) => media).map((id) => ({ media_key: `3_${id}`, type: "photo", url: `https://pbs.example/${id}`, alt_text: this.media.get(id)?.alt })),
+      ...(query.get("expansions")?.includes("attachments.media_keys") ? {
+        media: posts.flatMap(({ media }) => media).map((id) => ({ media_key: `3_${id}`, type: "photo", url: `https://pbs.example/${id}`, alt_text: this.media.get(id)?.alt })),
+      } : {}),
       ...(query.get("expansions")?.includes("author_id") ? { users: [DANA, ERIN].map(({ id, username }) => ({ id, username, name: "Name" })) } : {}),
     };
   }
@@ -207,6 +219,8 @@ export class FakeX {
     }
     if (path === `users/${account.id}/mentions`) return this.list(all.filter(({ text }) => text.includes(`@${account.username}`)), query);
     if (path === "media/upload" && method === "POST") {
+      const unknown = Object.keys(body).filter((key) => !["media", "media_category", "additional_owners"].includes(key));
+      if (unknown.length || !body.media || body.media_category !== "tweet_image") return problem(400, "invalid-request", `Invalid body: ${unknown}`);
       const id = this.newId();
       this.media.set(id, { type: body.media.type });
       return { body: { data: { id, media_key: `3_${id}`, expires_after_secs: 86400 } } };
@@ -217,9 +231,9 @@ export class FakeX {
     }
     if (path === "tweets" && method === "POST") {
       const parent = body.reply?.in_reply_to_tweet_id;
-      if (parent && !this.posts.has(parent)) return problem(403, "not-authorized-for-resource", "You cannot reply to a deleted post");
+      if (parent && !this.posts.has(parent)) return problem(403, "not-authorized-for-resource", "You can only reply to or quote posts where you are mentioned or are the author.");
       const post = this.addPost(body.text ?? "", { author: account.id, parent, media: body.media?.media_ids ?? [] });
-      return { status: 201, body: { data: { id: post.id, text: post.text } } };
+      return { status: 201, body: { data: { id: post.id, text: post.text, edit_history_tweet_ids: [post.id] } } };
     }
     const post = this.posts.get(path.replace("tweets/", ""));
     const gone = { errors: [{ type: "https://api.x.com/2/problems/resource-not-found", title: "Not Found Error", detail: "Could not find post" }] };

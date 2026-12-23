@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Call, DANA, FakeX, PNG } from "./fake-x.ts";
+import { type Call, DANA, DUPLICATE, FakeX, forbidden, HELD_BACK, PNG, TOO_MANY } from "./fake-x.ts";
 import { logIn, setup, start } from "./helpers.ts";
 
 const DAY = 86_400_000;
@@ -135,7 +135,7 @@ test("two posts that fit prove nothing and are named", async (t) => {
 
 test("a thread that X interrupted continues with the missing part", async (t) => {
   const { fake, app } = await setup(t);
-  fake.before = atPost(2, FakeX.problem(429, "rate-limit", "slow"));
+  fake.before = atPost(2, TOO_MANY);
   const first = await app.write("x_publish_post", thread);
   assert.equal(first.body["error"], "PARTIALLY_PUBLISHED");
   assert.equal(first.body["confirmed_ids"].length, 1);
@@ -170,6 +170,21 @@ test("a clear refusal is no publication, and the same call may try again", async
   assert.equal((await app.write("x_publish_post", thread)).body["completed"], true);
   const keys = fake.calls.filter(isPost).map(({ headers }) => headers.get("idempotency-key"));
   assert.equal(new Set(keys).size, 4);
+});
+
+test("a 403 that names no problem may come after the post was made", async (t) => {
+  for (const answer of [DUPLICATE, HELD_BACK, forbidden("Forbidden")]) {
+    const { fake, app } = await setup(t);
+    fake.after = atPost(1, answer); // the post exists, although X says no
+    const first = await app.write("x_publish_post", { parts: [{ text: "Hi", media: [image("a")] }] });
+    assert.deepEqual([first.body["error"], first.body["cause"].meta.http_status], ["PUBLISH_UNCERTAIN", 403]);
+    const second = await app.write("x_publish_post", { parts: [{ text: "Hi", media: [image("a")] }] });
+    assert.deepEqual([second.body["completed"], posts(fake)], [true, 1]);
+  }
+  const { fake, app } = await setup(t);
+  fake.before = atPost(1, HELD_BACK); // nothing exists
+  for (let call = 0; call < 3; call++) assert.equal((await app.write("x_publish_post", { parts: [{ text: "Hi" }] })).body["error"], "PUBLISH_UNCERTAIN");
+  assert.equal(posts(fake), 1);
 });
 
 test("a conflict over the idempotency key means that an earlier request may have worked", async (t) => {
