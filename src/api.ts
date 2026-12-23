@@ -57,6 +57,7 @@ function metaError(status: number, error: Json): ApiError {
     subcode: error["error_subcode"],
     type: error["type"] ?? error["error_type"],
     message: error["message"] ?? error["error_message"],
+    user_message: error["error_user_msg"], // often the real reason, in the language of the account
     trace_id: error["fbtrace_id"],
   };
   const text = typeof meta.message === "string" ? meta.message : "no message";

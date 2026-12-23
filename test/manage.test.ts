@@ -82,6 +82,8 @@ test("only replies under this account's own main posts are managed", async (t) =
   }
   assert.equal(await refused({ reply_id: nested.id }), "INVALID_ARGUMENTS");
   assert.equal(await refused({ post_id: fake.addPost(ALICE, "Own reply", theirs).id }), "INVALID_ARGUMENTS");
+  // Threads refuses to hide own replies.
+  for (const action of ["hide", "unhide"]) assert.equal(await refused({ reply_id: fake.addPost(ALICE, "Mine too", post).id }, action), "INVALID_ARGUMENTS");
   // Checked again before the request.
   const { preview_id } = (await app.call("manage_reply", args("hide"))).body;
   post.user = BOB;

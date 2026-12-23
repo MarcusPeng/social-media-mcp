@@ -157,7 +157,7 @@ async function readPage(
   const data = rows.map(convert).filter((row) => row !== undefined);
   const result: Json = { data, count: data.length, scanned: rows.length, has_more: false };
   const { links, cursors } = pagingOf(body);
-  /** Meta documents cursors but no next or previous link, and sends cursors on the last page too. So it is asked for one more item. */
+  /** Threads sends cursors on the last page too. It also sends next and previous links, but documents that it does not. So without a link it is asked for one more item. */
   const continues = async (direction: "after" | "before", link: string): Promise<boolean> => {
     const value = cursors[direction];
     if (typeof value !== "string" || value === paging[direction]) return false;

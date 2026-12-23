@@ -59,6 +59,8 @@ export class FakeThreads {
   /** Runs after the request took effect, to lose the answer. */
   after: (call: Call) => Answer = () => undefined;
   newStatus = "FINISHED";
+  /** The docs say that lists have no next and previous links. The real Threads sent them in December 2026. */
+  links = false;
   private next = 9_100_000_000_000_001n; // above 2^53
 
   readonly clock = {
@@ -126,7 +128,9 @@ export class FakeThreads {
   private row(post: FakePost, viewer: FakeUser) {
     return {
       ...(post.quotes ? { is_quote_post: true, quoted_post: { id: post.quotes } } : { is_quote_post: false }),
-      ...(post.approval ? { reply_approval_status: post.approval } : {}), ...(post.root ? { hide_status: post.hidden ?? "NOT_HUSHED" } : {}),
+      ...(post.approval ? { reply_approval_status: post.approval } : {}), 
+      // The real Threads names no hide_status for own replies.
+      ...(post.root && post.user.id !== viewer.id ? { hide_status: post.hidden ?? "NOT_HUSHED" } : {}),
       id: post.id, username: post.user.username, text: post.text, media_type: "TEXT_POST",
       timestamp: new Date(post.at).toISOString().replace(/\.\d+Z$/, "+0000"), permalink: `https://threads.example/${post.id}`,
       ...(post.repost ? { reposted_post: { id: "1" } } : {}), is_reply: post.root !== undefined,
@@ -136,10 +140,10 @@ export class FakeThreads {
   }
 
   /**
-   * As documented: cursors but never a next or previous link, also on the last page. An empty page has no paging block.
+   * Cursors on every page, also the last one, and links only if `links` is set. An empty page has no paging block.
    * A cursor names the item at the edge of the page.
    */
-  private list(posts: FakePost[], params: URLSearchParams, viewer: FakeUser) {
+  private list(posts: FakePost[], params: URLSearchParams, viewer: FakeUser, bearer: string) {
     const size = Number(params.get("limit") ?? 25);
     const [after, before] = ["after", "before"].map((key) => posts.findIndex(({ id }) => `c${id}` === params.get(key)));
     const start = params.has("before") ? Math.max(0, before! - size) : after! + 1;
@@ -147,7 +151,11 @@ export class FakeThreads {
     if (!rows.length) return { body: { data: [] } };
     return { body: {
       data: rows.map((post) => this.row(post, viewer)),
-      paging: { cursors: { before: `c${rows[0]!.id}`, after: `c${rows.at(-1)!.id}` } },
+      paging: {
+        cursors: { before: `c${rows[0]!.id}`, after: `c${rows.at(-1)!.id}` },
+        ...(this.links && rows.at(-1) !== posts.at(-1) ? { next: `https://graph.threads.com/x?access_token=${bearer}` } : {}),
+        ...(this.links && rows[0] !== posts[0] ? { previous: `https://graph.threads.com/x?access_token=${bearer}` } : {}),
+      },
     } };
   }
 
@@ -187,7 +195,7 @@ export class FakeThreads {
       const [since, until] = [Number(params.get("since") ?? 0) * 1000, Number(params.get("until") ?? Infinity) * 1000];
       const all = [...this.posts.values()].reverse().filter((post) =>
         post.user.id === user.id && (post.root !== undefined) === (endpoint === "me/replies") && post.at >= since && post.at <= until);
-      return this.list(all, params, user);
+      return this.list(all, params, user, bearer!);
     }
     if (endpoint === "me/threads") {
       const id = this.newId();
@@ -235,7 +243,7 @@ export class FakeThreads {
       const rows = [...this.posts.values()].filter((item) => item.root === post.id && (edge === "pending_replies"
         ? item.approval && (!wanted || item.approval === wanted)
         : !item.approval && (edge === "conversation" || item.repliedTo === post.id)));
-      return this.list(rows, params, user);
+      return this.list(rows, params, user, bearer!);
     }
     return { body: this.row(post, user) };
   }

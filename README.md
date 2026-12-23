@@ -25,7 +25,7 @@ This is an independent project, not made or endorsed by Meta. You need your own 
 | `manage_reply` | Hide, unhide, approve or ignore a reply under one of its main posts |
 | `delete_post` | Permanently delete one of the account's own posts or replies |
 
-Lists return `has_more` and a `cursor` for the next page. Threads does not say whether there is a next page, so the server looks for one more item, which takes an extra request. A `cursor` works only with the same other arguments.
+Lists return `has_more` and a `cursor` for the next page. If Threads does not link to a next page, the server looks for one more item, which takes an extra request. A `cursor` works only with the same other arguments.
 
 ## Setup
 
@@ -141,8 +141,8 @@ To quote, give a part of `publish_post` a `quote_post_id`. Only the account's ow
 
 `manage_reply` takes the `post_id` of a main post, the `reply_id` and an `action`, and works in the same two steps. The preview shows the reply and its current status.
 
-- `hide` and `unhide` work on replies directly under the post. Threads applies them to everything under that reply too.
-- `approve` and `ignore` are for replies waiting for approval. Find them with `get_replies`, `scope: "pending_replies"` and, if wanted, `approval_status`. An ignored reply can still be approved.
+- `hide` and `unhide` work on replies directly under the post. Threads applies them to everything under that reply too. An account cannot hide its own replies.
+- `approve` and `ignore` are for replies waiting for approval, under a post published with `enable_reply_approvals`. Find them with `get_replies`, `scope: "pending_replies"` and, if wanted, `approval_status`. An ignored reply can still be approved.
 
 Every change needs a new preview, so an old one cannot undo a newer change. After `MANAGE_UNCERTAIN`, repeat the same call: the server reads the status and sends the request again only if it is needed. This tool needs `threads_read_replies` and `threads_manage_replies`.
 

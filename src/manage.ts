@@ -86,7 +86,7 @@ async function locate(session: Session, { post_id: postId, reply_id: replyId, ac
     if (pending) return { row: pending, status: String(pending["reply_approval_status"] ?? "pending") };
     const visible = await findInList(session, `${postId}/conversation`, { fields: REPLIES }, replyId);
     if (!visible) throw outside();
-    if (action === "ignore") throw new ToolError("INVALID_ARGUMENTS", "This reply is already public. Only pending replies can be ignored. Use hide instead.");
+    if (action === "ignore") throw new ToolError("INVALID_ARGUMENTS", "This reply is already public. Only pending replies can be ignored.");
     return { row: visible, status: "approved" };
   }
 
@@ -101,6 +101,9 @@ async function locate(session: Session, { post_id: postId, reply_id: replyId, ac
     if (refOf(row["replied_to"]) !== postId) {
       throw new ToolError("INVALID_ARGUMENTS", "Threads can only hide replies directly under the post. Hiding one also hides everything under it.");
     }
+  }
+  if (row["is_reply_owned_by_me"] === true) {
+    throw new ToolError("INVALID_ARGUMENTS", "Threads does not let an account hide its own replies. delete_post can delete them.");
   }
   return { row, status: String(row["hide_status"] ?? "unknown") };
 }

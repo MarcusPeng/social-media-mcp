@@ -32,6 +32,7 @@ test("get_profile returns the exact ID", async (t) => {
 test("pages can be followed to the end, and a cursor fits only its own query", async (t) => {
   const { fake, app } = await setup(t);
   for (let n = 1; n <= 5; n++) fake.addPost(ALICE, `Post ${n}`);
+  fake.links = true; // links contain the token
   const seen: string[] = [];
   let cursor: string | undefined;
   do {
@@ -48,8 +49,9 @@ test("pages can be followed to the end, and a cursor fits only its own query", a
   assert.deepEqual((await app.call("get_posts", { search: "POST 3" })).body["data"].map((post: any) => post.text), ["Post 3"]);
 });
 
-test("pages end where the list ends, also when the last page is full", async (t) => {
+for (const links of [false, true]) test(`pages end where the list ends, also when the last page is full, ${links ? "with" : "without"} links`, async (t) => {
   const { fake, app } = await setup(t);
+  fake.links = links;
   const pages = async (tool: string, args: Record<string, unknown>) => {
     const seen: string[][] = [];
     for (let cursor: string | undefined, more = true; more; ) {
@@ -206,4 +208,11 @@ test("Meta's error details reach the agent, without secrets", async (t) => {
     assert.ok(!text.includes(ALICE_TOKEN));
     if (code !== "UNEXPECTED_META_RESPONSE" && code !== "REQUEST_FAILED") assert.equal(body["meta"]["trace_id"], "FakeTrace1");
   }
+});
+
+test("Meta's own explanation is passed on", async (t) => {
+  const { fake, app } = await setup(t);
+  await app.call("get_profile");
+  fake.before = () => ({ status: 400, body: { error: { code: 10, message: "No permission for this action", error_user_msg: "You cannot do this to yourself." } } });
+  assert.equal((await app.call("get_posts")).body["meta"]["user_message"], "You cannot do this to yourself.");
 });
