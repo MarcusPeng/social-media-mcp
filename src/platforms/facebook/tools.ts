@@ -40,7 +40,7 @@ export async function checkFacebook({ config, sessions }: Facebook): Promise<{ l
       "Facebook",
       `page         ${session.name} (${session.pageId})`,
       `expires      ${date(session.expiresAt, "no end date")}`,
-      `data access  ${date(session.dataAccessExpiresAt, "no end date")} (Meta says that this does not end Page permissions)`,
+      `data access  ${date(session.dataAccessExpiresAt, "no end date")} (Meta does not say what this means for a Page token)`,
       `permissions  ${session.scopes.join(", ")}`,
       ...(missing.length ? [`missing      ${missing.join(", ")}`] : []),
       `state        ${config.stateDir}`,

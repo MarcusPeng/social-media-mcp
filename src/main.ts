@@ -12,7 +12,8 @@ const USAGE = `Usage: social-media-mcp [check | renew] --env <file> [--data <fol
 
   (no command)        serve this one profile over stdio
   check               show each platform's account, token expiry and permissions
-  renew               renew the tokens that are due
+  renew               renew the Threads token if it is due, then show the same
+                      (Facebook Page tokens are never renewed)
   --env <file>        the env file of the profile (required, there is no default)
   --data <folder>     where state is kept (default: data/ next to the env file)
   --env-from-process  for containers only: take the settings from the process

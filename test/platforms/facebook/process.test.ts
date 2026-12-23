@@ -83,7 +83,7 @@ test("check covers each platform, and one that fails does not hide the other", a
   const good = await run(["check", "--env", envFile], env);
   assert.equal(good.code, 0, good.output);
   assert.match(good.output, /@alice\.example/);
-  assert.match(good.output, new RegExp(`page +${PAGE.name} \\(${PAGE.id}\\)\\nexpires +no end date`));
+  assert.match(good.output, new RegExp(`page +${PAGE.name} \\(${PAGE.id}\\)\\nexpires +no end date\\ndata access +\\S+ \\(Meta does not say`));
 
   facebook.before = () => FakeFacebook.error(400, 190, "Session has expired", { error_subcode: 463 });
   const facebookDown = await run(["check", "--env", envFile], env);
