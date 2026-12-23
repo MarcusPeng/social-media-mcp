@@ -7,12 +7,12 @@ import { type TestContext, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { ALICE, ALICE_TOKEN, BOB, BOB_TOKEN, tempDir, writeEnv } from "./helpers.ts";
-import { APP, FakeThreads } from "./fake-threads.ts";
+import { ALICE, ALICE_TOKEN, BOB, BOB_TOKEN, tempDir, writeEnv } from "./platforms/threads/helpers.ts";
+import { APP, FakeThreads } from "./platforms/threads/fake-threads.ts";
 
 const file = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 const MAIN = file("../src/main.ts");
-const PRELOAD = ["--import", pathToFileURL(file("fake-fetch.ts")).href];
+const PRELOAD = ["--import", pathToFileURL(file("platforms/threads/fake-fetch.ts")).href];
 
 async function setup(t: TestContext) {
   const fake = new FakeThreads();

@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
 import type { Params } from "./api.ts";
-import { ToolError } from "./errors.ts";
+import { ToolError } from "../../errors.ts";
 
 export const id = z.string().regex(/^[1-9][0-9]{0,24}$/, "must be a numeric ID given as a string");
 

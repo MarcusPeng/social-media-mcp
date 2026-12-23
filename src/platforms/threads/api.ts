@@ -1,4 +1,4 @@
-import { ApiError } from "./errors.ts";
+import { ApiError } from "../../errors.ts";
 
 export type Json = Record<string, unknown>;
 export type Params = Record<string, string | undefined>;

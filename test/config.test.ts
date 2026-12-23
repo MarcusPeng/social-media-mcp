@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { loadFromFile, loadFromProcess, parseEnvFile } from "../src/config.ts";
 import { ToolError } from "../src/errors.ts";
 import { Store } from "../src/store.ts";
-import { ALICE, ALICE_TOKEN, BOB, tempDir, writeEnv } from "./helpers.ts";
+import { ALICE, ALICE_TOKEN, BOB, tempDir, writeEnv } from "./platforms/threads/helpers.ts";
 
 const posix = process.platform !== "win32";
 const rejects = (work: () => unknown, pattern: RegExp) =>

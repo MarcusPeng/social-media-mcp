@@ -1,15 +1,15 @@
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import type * as z from "zod/v4";
-import type { Clock, Json } from "./api.ts";
+import type { Clock, Json } from "./platforms/threads/api.ts";
 import type { Config } from "./config.ts";
-import { deletePost, deleteSchema } from "./delete.ts";
+import { deletePost, deleteSchema } from "./platforms/threads/delete.ts";
 import { type Secrets, ToolError } from "./errors.ts";
-import { manageReply, manageSchema } from "./manage.ts";
-import { publish, writeSchemas } from "./publish.ts";
+import { manageReply, manageSchema } from "./platforms/threads/manage.ts";
+import { publish, writeSchemas } from "./platforms/threads/publish.ts";
 import {
   getAccountInsights, getMyReplies, getOwnPost, getPostInsights, getPosts, getProfile, getPublishingLimits, getReplies, getTrendingTopics, readSchemas,
-} from "./read.ts";
-import type { Sessions } from "./session.ts";
+} from "./platforms/threads/read.ts";
+import type { Sessions } from "./platforms/threads/session.ts";
 import type { Store } from "./store.ts";
 
 export const VERSION = "0.1.0";

@@ -4,11 +4,11 @@ import path from "node:path";
 import type { TestContext } from "node:test";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { Client } from "@modelcontextprotocol/client";
-import { loadFromFile } from "../src/config.ts";
-import { Secrets } from "../src/errors.ts";
-import { createServer } from "../src/server.ts";
-import { Sessions } from "../src/session.ts";
-import { Store } from "../src/store.ts";
+import { loadFromFile } from "../../../src/config.ts";
+import { Secrets } from "../../../src/errors.ts";
+import { createServer } from "../../../src/server.ts";
+import { Sessions } from "../../../src/platforms/threads/session.ts";
+import { Store } from "../../../src/store.ts";
 import { APP, type FakeThreads, type FakeUser } from "./fake-threads.ts";
 
 export const ALICE: FakeUser = { id: "30000000000000017", username: "alice.example" };

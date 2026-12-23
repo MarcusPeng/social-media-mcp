@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
 import { type Clock, graph, idOf, isObject, type Json, type Params, refOf, rowsOf } from "./api.ts";
-import { ApiError, ToolError } from "./errors.ts";
+import { ApiError, ToolError } from "../../errors.ts";
 import { id, normalized } from "./post.ts";
 import { requireScopes, type Session, sha256 } from "./session.ts";
 

@@ -1,11 +1,11 @@
 import * as z from "zod/v4";
 import { type Clock, graph, idOf, isObject, type Json, type Params, refOf, rowsOf } from "./api.ts";
-import type { Config } from "./config.ts";
-import { ApiError, causeOf, isMissing, ToolError } from "./errors.ts";
+import type { Config } from "../../config.ts";
+import { ApiError, causeOf, isMissing, ToolError } from "../../errors.ts";
 import { checkPart, id, mediaParams, normalized, optionParams, type Part, part, quotingPart } from "./post.ts";
 import { readOwnItem } from "./read.ts";
 import { requireScopes, type Session, sha256 } from "./session.ts";
-import type { PartState, Receipt, Store } from "./store.ts";
+import type { PartState, Receipt, Store } from "../../store.ts";
 
 const partsOf = <S extends z.ZodType>(item: S) => z.array(item).min(1).max(12).describe("Posted in order. Each later part replies to the one before it.");
 export const control = {

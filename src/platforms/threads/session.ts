@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { type Clock, graph, idOf, isObject, request } from "./api.ts";
-import type { Config } from "./config.ts";
-import { ApiError, type Secrets, ToolError } from "./errors.ts";
-import type { Credential, Store, TokenState } from "./store.ts";
+import type { Config } from "../../config.ts";
+import { ApiError, type Secrets, ToolError } from "../../errors.ts";
+import type { Credential, Store, TokenState } from "../../store.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

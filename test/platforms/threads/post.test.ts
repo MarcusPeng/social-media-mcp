@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { idOf, parseJson } from "../src/api.ts";
-import { Secrets } from "../src/errors.ts";
-import { checkPart, optionParams, type Part, threadsLength } from "../src/post.ts";
+import { idOf, parseJson } from "../../../src/platforms/threads/api.ts";
+import { Secrets } from "../../../src/errors.ts";
+import { checkPart, optionParams, type Part, threadsLength } from "../../../src/platforms/threads/post.ts";
 
 const main = { reply: false, only: true };
 const refuses = (item: Part, pattern: RegExp, place = main) => assert.throws(() => checkPart(item, place), pattern);

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import type { Clock } from "./api.ts";
+import type { Clock } from "./platforms/threads/api.ts";
 import { loadFromFile, loadFromProcess } from "./config.ts";
 import { Secrets, ToolError } from "./errors.ts";
 import { createServer } from "./server.ts";
-import { Sessions } from "./session.ts";
+import { Sessions } from "./platforms/threads/session.ts";
 import { Store } from "./store.ts";
 
 const USAGE = `Usage: threads-mcp [check | renew] --env <file> [--data <folder>]
