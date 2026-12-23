@@ -472,7 +472,7 @@ Not yet tried on the real Facebook:
 
 ### Other systems
 
-The real services were used only from macOS. The automated tests for Threads and Facebook passed on macOS, Linux and Windows. Those for X ran only on macOS so far. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux and macOS, starts, and refuses to run without settings, but was never used with a real account.
+The real services were used only from macOS. The automated tests for Threads and Facebook passed on macOS, Linux and Windows. Those for X passed on macOS and Linux, and have not run on Windows yet. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux and macOS, starts, and refuses to run without settings, but was never used with a real account.
 
 ## Security
 
@@ -489,7 +489,7 @@ The server cannot protect against:
 
 For X, the server itself downloads the images you name, so their hosts see the address of your computer.
 
-If a Threads token leaks, remove the app under **Website permissions** in the account's Threads settings. If a Facebook Page token leaks, remove the app in the Facebook settings of the person who made it (**Business integrations** or **Apps and websites**). If an X login leaks, remove the app under **Connected apps** in the account's X settings. If the app secret leaks, reset it in the App Dashboard, or in the X Developer Console.
+If a Threads token leaks, remove the app under **Website permissions** in the account's Threads settings. If a Facebook Page token leaks, remove the app in the Facebook settings of the person who made it (**Business integrations** or **Apps and websites**). If an X login leaks, remove the app's access in the account's X settings. If the app secret leaks, reset it in the App Dashboard, or in the X Developer Console.
 
 ## Development
 
