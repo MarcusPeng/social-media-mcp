@@ -1,15 +1,17 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { badConfig, ToolError } from "./errors.ts";
+import { FACEBOOK_KEYS, type FacebookConfig, readFacebookConfig } from "./platforms/facebook/config.ts";
 import { readThreadsConfig, THREADS_KEYS, type ThreadsConfig } from "./platforms/threads/config.ts";
 
 /** One profile, with the platforms that are filled in. */
 export interface Config {
   profile: string;
   threads: ThreadsConfig | undefined;
+  facebook: FacebookConfig | undefined;
 }
 
-const KNOWN: readonly string[] = ["PROFILE_NAME", ...THREADS_KEYS];
+const KNOWN: readonly string[] = ["PROFILE_NAME", ...THREADS_KEYS, ...FACEBOOK_KEYS];
 /** Earlier names of PROFILE_NAME. */
 const OLD_NAMES = ["THREADS_ACCOUNT", "SOCIAL_ACCOUNT"];
 const renamed = (key: string) => badConfig(`${key} is now called PROFILE_NAME. Rename it to PROFILE_NAME and keep its value.`);
@@ -40,7 +42,7 @@ export function parseEnvFile(text: string): Values {
     const key = match[1]!;
     if (OLD_NAMES.includes(key)) throw renamed(key);
     if (!KNOWN.includes(key)) {
-      throw badConfig(/^(PROFILE|THREADS)_/.test(key) ? `Unknown setting ${key}.` : `Unknown setting on ${where}.`);
+      throw badConfig(/^(PROFILE|THREADS|FACEBOOK)_/.test(key) ? `Unknown setting ${key}.` : `Unknown setting on ${where}.`);
     }
     if (key in values) throw badConfig(`${key} is set twice in the env file.`);
     values[key] = match[2]!;
@@ -88,7 +90,9 @@ function build(values: Values, dataDir: string): Config {
   if (!/^(?!.*\.\.)[a-z0-9]([a-z0-9._-]{0,30}[a-z0-9_-])?$/.test(profile) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/.test(profile)) {
     throw badConfig("PROFILE_NAME must be 1-32 lower-case letters, digits, dots, - or _, start with a letter or digit, not end with a dot or contain two in a row, and not be a reserved Windows name.");
   }
-  const threads = readThreadsConfig(value, profile, path.join(path.resolve(dataDir), profile));
-  if (!threads) throw badConfig("No platform is filled in. Fill in all required fields of at least one platform. Available: Threads.");
-  return { profile, threads };
+  const profileDir = path.join(path.resolve(dataDir), profile);
+  const threads = readThreadsConfig(value, profile, profileDir);
+  const facebook = readFacebookConfig(value, profile, profileDir);
+  if (!threads && !facebook) throw badConfig("No platform is filled in. Fill in all required fields of at least one platform. Available: Threads, Facebook.");
+  return { profile, threads, facebook };
 }

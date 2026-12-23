@@ -4,6 +4,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { systemClock } from "./clock.ts";
 import { loadFromFile, loadFromProcess } from "./config.ts";
 import { Secrets, ToolError } from "./errors.ts";
+import { checkFacebook, openFacebook } from "./platforms/facebook/tools.ts";
 import { checkThreads, openThreads } from "./platforms/threads/tools.ts";
 import { createServer } from "./server.ts";
 
@@ -40,29 +41,50 @@ async function main(secrets: Secrets): Promise<number> {
   const config = fromProcess ? loadFromProcess(values.data) : loadFromFile(values.env!, values.data);
   const { profile } = config;
   const threads = config.threads && openThreads(config.threads, secrets, systemClock);
+  const facebook = config.facebook && openFacebook(config.facebook, secrets, systemClock);
 
   if (command === "serve") {
-    serveStdio(() => createServer({ profile, secrets, threads }), {
+    serveStdio(() => createServer({ profile, secrets, threads, facebook }), {
       onerror: (error) => console.error(secrets.redact(`social-media-mcp: ${error.message}`)),
     });
-    console.error(`social-media-mcp: serving "${profile}"${threads ? ` on Threads (user ID ${threads.config.userId})` : ""}`);
+    const platforms = [
+      ...(threads ? [`Threads (user ID ${threads.config.userId})`] : []),
+      ...(facebook ? [`Facebook (Page ID ${facebook.config.pageId})`] : []),
+    ];
+    console.error(`social-media-mcp: serving "${profile}" on ${platforms.join(" and ")}`);
     return 0;
   }
 
   console.log(`profile      ${profile}`);
-  if (!threads) return 0;
-  const { lines, ok } = await checkThreads(threads, command === "renew");
-  console.log(secrets.redact(`\n${lines.join("\n")}`));
-  threads.store.close();
-  return ok ? 0 : 1;
+  const checks = [
+    ...(threads ? [{ name: "Threads", store: threads.store, check: () => checkThreads(threads, command === "renew") }] : []),
+    ...(facebook ? [{ name: "Facebook", store: facebook.store, check: () => checkFacebook(facebook) }] : []),
+  ];
+  let allOk = true;
+  for (const { name, store, check } of checks) {
+    // A platform that does not work must not hide the state of the others.
+    try {
+      const { lines, ok } = await check();
+      console.log(secrets.redact(`\n${lines.join("\n")}`));
+      allOk &&= ok;
+    } catch (error) {
+      if (checks.length === 1) throw error;
+      console.error(secrets.redact(`\n${name}\n${describe(error)}`));
+      allOk = false;
+    }
+    store.close();
+  }
+  return allOk ? 0 : 1;
 }
+
+const describe = (error: unknown) =>
+  error instanceof ToolError ? `${error.code}: ${error.message}` : `LOCAL_ERROR: ${(error as Error).message}`;
 
 const secrets = new Secrets();
 try {
   process.exitCode = await main(secrets);
 } catch (error) {
   const usage = (error as NodeJS.ErrnoException).code?.startsWith("ERR_PARSE_ARGS");
-  const text = error instanceof ToolError ? `${error.code}: ${error.message}` : usage ? USAGE : `LOCAL_ERROR: ${(error as Error).message}`;
-  console.error(secrets.redact(text));
+  console.error(secrets.redact(usage ? USAGE : describe(error)));
   process.exitCode = 1;
 }

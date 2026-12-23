@@ -1,5 +1,6 @@
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { type Secrets, ToolError } from "./errors.ts";
+import { type Facebook, registerFacebook } from "./platforms/facebook/tools.ts";
 import { registerThreads, type Threads } from "./platforms/threads/tools.ts";
 
 type Json = Record<string, unknown>;
@@ -12,10 +13,11 @@ export interface App {
   profile: string;
   secrets: Secrets;
   threads: Threads | undefined;
+  facebook?: Facebook | undefined;
 }
 
 /** One profile, with tools only for the platforms that are filled in. */
-export function createServer({ profile, secrets, threads }: App): McpServer {
+export function createServer({ profile, secrets, threads, facebook }: App): McpServer {
   const server = new McpServer(
     // Some clients build tool names from this and do not allow dots.
     { name: `social-${profile.replaceAll(".", "-")}`, version: VERSION },
@@ -48,6 +50,7 @@ export function createServer({ profile, secrets, threads }: App): McpServer {
   };
 
   if (threads) registerThreads(server, run, threads);
+  if (facebook) registerFacebook(server, run, facebook);
   return server;
 }
 

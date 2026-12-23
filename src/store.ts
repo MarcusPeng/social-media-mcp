@@ -31,6 +31,21 @@ export interface PartState {
   /** For a delete: the list that showed the item just before the request, and when it was posted. */
   listedIn?: string;
   postedAt?: number;
+  /** For Facebook: the item is to be deleted, not only changed. */
+  deleting?: boolean;
+  /** For Facebook, set durably before the request: what to look for if the answer is lost. */
+  sent?: SentPost;
+}
+
+export interface SentPost {
+  at: number;
+  textHash: string;
+  photoIds?: string[];
+  /** Unix seconds */
+  scheduledFor?: number;
+  /** For a comment: the post, and the comments it may be listed under. */
+  postId?: string;
+  parents?: string[];
 }
 
 export type Outcome = "in_progress" | "published" | "partial" | "failed" | "uncertain" | "deleted" | "done";
@@ -47,6 +62,18 @@ export interface Receipt {
   parts: PartState[];
 }
 
+const receiptOf = (row: Record<string, unknown>): Receipt => ({
+  id: row["id"] as number,
+  fingerprint: row["fingerprint"] as string,
+  previewId: row["preview_id"] as string,
+  operation: row["operation"] as string,
+  outcome: row["outcome"] as Outcome,
+  day: row["day"] as string,
+  createdAt: row["created_at"] as number,
+  updatedAt: row["updated_at"] as number,
+  parts: JSON.parse(row["parts"] as string) as PartState[],
+});
+
 /** Creates the file as 0600. Never opens an existing one: closing it would drop SQLite's locks. */
 function createPrivate(file: string): void {
   try {
@@ -61,7 +88,7 @@ export class Store {
   private readonly dir: string;
   private readonly db: DatabaseSync;
 
-  constructor(config: { stateDir: string; userId: string }) {
+  constructor(config: { stateDir: string; userId: string; idName?: string }) {
     this.dir = config.stateDir;
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     assertPrivate(this.dir);
@@ -85,7 +112,7 @@ export class Store {
       this.close();
       throw new ToolError(
         "STATE_BELONGS_TO_ANOTHER_ACCOUNT",
-        `${this.dir} was created for a different user ID. Use another PROFILE_NAME or data folder.`,
+        `${this.dir} was created for a different ${config.idName ?? "user ID"}. Use another PROFILE_NAME or data folder.`,
       );
     }
   }
@@ -111,17 +138,21 @@ export class Store {
     const row = this.db
       .prepare("SELECT * FROM receipts WHERE fingerprint = ? AND outcome = coalesce(?, outcome) ORDER BY id DESC LIMIT 1")
       .get(fingerprint, outcome ?? null);
-    return row && {
-      id: row["id"] as number,
-      fingerprint,
-      previewId: row["preview_id"] as string,
-      operation: row["operation"] as string,
-      outcome: row["outcome"] as Outcome,
-      day: row["day"] as string,
-      createdAt: row["created_at"] as number,
-      updatedAt: row["updated_at"] as number,
-      parts: JSON.parse(row["parts"] as string) as PartState[],
-    };
+    return row && receiptOf(row);
+  }
+
+  /** Receipts whose result is not known yet, oldest first. */
+  openReceipts(operation: string): Receipt[] {
+    return this.db
+      .prepare("SELECT * FROM receipts WHERE operation = ? AND outcome IN ('uncertain', 'in_progress') ORDER BY id")
+      .all(operation).map(receiptOf);
+  }
+
+  /** Whether this post or comment is already the confirmed result of another call. */
+  isResult(operation: string, postId: string): boolean {
+    return this.db
+      .prepare("SELECT 1 FROM receipts WHERE operation = ? AND json_extract(parts, '$[0].postId') = ? LIMIT 1")
+      .get(operation, postId) !== undefined;
   }
 
   addReceipt(receipt: Omit<Receipt, "id">): Receipt {
