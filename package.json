@@ -2,7 +2,7 @@
   "name": "social-media-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "Unofficial MCP server for social media, today Threads. One process acts as exactly one persona.",
+  "description": "Unofficial MCP server for social media, today Threads. One process serves exactly one profile.",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=24.12" },

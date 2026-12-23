@@ -1,9 +1,9 @@
 # social-media-mcp
 
-An MCP server that lets an agent use social media as **exactly one persona**. Today it supports the [Threads API](https://developers.facebook.com/documentation/threads). Instagram, Facebook and X are planned, but nothing has been built for them yet.
+An MCP server that lets an agent use social media through **exactly one profile**. Today it supports the [Threads API](https://developers.facebook.com/documentation/threads). Instagram, Facebook and X are planned, but nothing has been built for them yet.
 
-- One persona has one env file, chosen when the server starts. The file may hold several platforms, and only those filled in there offer tools.
-- Several agents can act as different personas by each starting their own server. No tool can choose, switch or list personas.
+- A profile is one env file, chosen when the server starts. It may hold accounts on several platforms, and only the platforms filled in there offer tools.
+- Several agents can use different profiles by each starting their own server. No tool can choose, switch or list profiles.
 - Writing tools only preview, unless they are called again with the matching `preview_id`.
 - A lost answer from the platform does not lead to a second post. Repeating the same call finds out what happened.
 - Runs on Node.js 24.12 or newer, or in Docker. The automated tests pass on macOS, Linux and Windows, but real use so far was only on macOS.
@@ -54,7 +54,7 @@ Meta documents the [Graph API Explorer](https://developers.facebook.com/tools/ex
 
 Labels in Meta's tool can change. The token may be valid for only one hour. In that case start the server or run `check` within the hour, and it is exchanged for a 60-day token automatically.
 
-### 3. Write one env file per persona
+### 3. Write one env file per profile
 
 ```sh
 npm ci
@@ -62,7 +62,7 @@ cp .env.example .env.alice
 chmod 600 .env.alice     # macOS and Linux
 ```
 
-Set `SOCIAL_ACCOUNT` to a label for the persona, and fill in the section of each platform it should use. To leave a platform out, empty all its fields. A platform that is only partly filled in stops the server, which then names the missing fields. So does a file without any platform.
+Set `PROFILE_NAME` to a name for this file. It is only used on your computer and need not match any account. Then fill in the section of each platform it should use. To leave a platform out, empty all its fields. A platform that is only partly filled in stops the server, which then names the missing fields. So does a file without any platform.
 
 Write plain `KEY=VALUE` lines without quotes, since Docker would keep the quotes. Then check it:
 
@@ -70,11 +70,11 @@ Write plain `KEY=VALUE` lines without quotes, since Docker would keep the quotes
 node src/main.ts check --env .env.alice
 ```
 
-This shows the persona and, for each platform, the account, token expiry and permissions, and never the token itself.
+This shows the profile and, for each platform, the account, token expiry and permissions, and never the token itself.
 
 ### 4. Add the server to your agents
 
-Give each agent the entry of its own persona, in its own configuration. For clients that use JSON:
+Give each agent the entry of its own profile, in its own configuration. For clients that use JSON:
 
 ```json
 {
@@ -96,7 +96,7 @@ args = ["/path/to/social-media-mcp/src/main.ts", "--env", "/path/to/.env.bob"]
 tool_timeout_sec = 400
 ```
 
-Use absolute paths. If the client does not find `node`, give its full path too. An agent that has both entries can act as both personas, so configure only the one it should have.
+Use absolute paths. If the client does not find `node`, give its full path too. An agent that has both entries can use both profiles, so configure only the one it should have.
 
 Publishing media can take several minutes, so allow long tool calls if your client has such a setting. If the client gives up earlier, the server still finishes while it is running, and repeating the call reports the result.
 
@@ -104,18 +104,18 @@ Publishing media can take several minutes, so allow long tool calls if your clie
 
 | Variable | Meaning |
 |---|---|
-| `SOCIAL_ACCOUNT` | Label of the persona, required. Lower-case letters, digits, dots, `-` and `_`. The server is called `social-<label>`, with dots as `-` |
+| `PROFILE_NAME` | Required. Name of this settings file, not of an account on a platform. Lower-case letters, digits, dots, `-` and `_`. The server is called `social-<profile>`, with dots as `-` |
 | `THREADS_USER_ID` | Required for Threads. The numeric ID from `me`. A token of any other user is refused |
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | Required for Threads. The Threads app ID and secret |
 | `THREADS_ACCESS_TOKEN` | Required for Threads. The user access token |
 | `THREADS_DAILY_REPLY_LIMIT` | Optional. Most `threads_reply_to_post` calls per day |
 | `THREADS_TIME_ZONE` | Optional. Decides when that day starts, for example `Europe/Paris`. Default UTC |
 
-`--env` is required. There is no default persona, and the server does not look for a `.env` file. If one of these variables is already set in the process environment with a different value, the server refuses to start.
+`--env` is required. There is no default profile, and the server does not look for a `.env` file. If one of these variables is already set in the process environment with a different value, the server refuses to start.
 
 ## State and token renewal
 
-State is kept in `data/<label>/<platform>/`, for example `data/alice/threads/`, next to the env file, or under the folder given with `--data`. It holds the renewed token and a record of what was published. The env file is never changed.
+State is kept in `data/<profile>/<platform>/`, for example `data/alice/threads/`, next to the env file, or under the folder given with `--data`. It holds the renewed token and a record of what was published. The env file is never changed.
 
 - The server renews the token during normal use, 45 days after it was issued or 15 days before it expires.
 - An account that may stay unused for weeks should have a scheduled `node src/main.ts renew --env .env.alice`, for example daily. It does nothing until renewal is due.
@@ -123,11 +123,11 @@ State is kept in `data/<label>/<platform>/`, for example `data/alice/threads/`, 
 - A new token in the env file replaces the stored one at the next start. Restart every server that uses the account.
 - Meta's permission grant lasts 90 days. Renewal extends it only for public profiles. A private profile must grant access again.
 
-Several servers may share one persona on the same computer. They use file locks, which the operating system releases if a process dies. **The locks are not reliable on network drives, or between a container and its host through a bind mount**, especially with Docker Desktop. There, run one server per persona. Containers on the same host that share a named volume are fine.
+Several servers may share one profile on the same computer. They use file locks, which the operating system releases if a process dies. **The locks are not reliable on network drives, or between a container and its host through a bind mount**, especially with Docker Desktop. There, run one server per profile. Containers on the same host that share a named volume are fine.
 
 ## Publishing
 
-1. Call `threads_publish_post` or `threads_reply_to_post` without `mode`. Nothing is sent. The result shows the account, the full request and a `preview_id`.
+1. Call `threads_publish_post` or `threads_reply_to_post` without `mode`. Nothing is sent. The result shows the profile, the account's username, the full request and a `preview_id`.
 2. Repeat the same arguments with `mode: "execute"` and that `preview_id`.
 
 The `preview_id` covers the account and every argument, so it does not work for changed text or another account. It shows that the call matches a preview. It does **not** show that a person approved it.
@@ -218,7 +218,7 @@ Values passed with `docker run --env-file` can be read with `docker inspect` by 
 
 The server cannot protect against:
 
-- an agent with shell access that reads an env file or starts a server for another persona,
+- an agent with shell access that reads an env file or starts a server for another profile,
 - an agent that previews and publishes something you would not have approved,
 - instructions hidden in posts and replies that the agent reads,
 - posts made by hand or by other tools, which its duplicate check does not see.

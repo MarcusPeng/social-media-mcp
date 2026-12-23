@@ -31,8 +31,8 @@ test("two accounts in use at once stay separate", async (t) => {
   const bob = await start(t, fake, writeEnv(dir, "bob", BOB.id, BOB_TOKEN));
   const args = { parts: [{ text: "Same words" }] };
   const [a, b] = await Promise.all([alice.write("threads_publish_post", args), bob.write("threads_publish_post", args)]);
-  assert.equal(a.body["account"], "alice");
-  assert.equal(b.body["account"], "bob");
+  assert.equal(a.body["profile"], "alice");
+  assert.equal(b.body["profile"], "bob");
   assert.equal(fake.posts.get(a.body["confirmed_ids"][0])!.user, ALICE);
   assert.equal(fake.posts.get(b.body["confirmed_ids"][0])!.user, BOB);
   const [mine, theirs] = await Promise.all([alice.call("threads_get_posts"), bob.call("threads_get_posts")]);
@@ -41,7 +41,7 @@ test("two accounts in use at once stay separate", async (t) => {
   assert.equal(alice.client.getServerVersion()?.name, "social-alice");
   const { tools } = await alice.client.listTools();
   assert.ok(tools.every(({ inputSchema, description }) =>
-    !Object.keys(inputSchema.properties ?? {}).some((key) => /account|user|env/.test(key)) && description!.includes('"alice"')));
+    !Object.keys(inputSchema.properties ?? {}).some((key) => /profile|account|user|env/.test(key)) && description!.includes('"alice"')));
 });
 
 test("a preview from one account cannot execute on another", async (t) => {
@@ -178,10 +178,10 @@ test("an expired token gives a clear error", async (t) => {
   assert.equal((await app.call("threads_get_profile")).body["error"], "TOKEN_EXPIRED");
 });
 
-test("a username with dots works as the account label, with hyphens in the server name", async (t) => {
+test("a username with dots works as the profile name, with hyphens in the server name", async (t) => {
   const { fake, dir } = setup(t);
   fake.addToken(ALICE_TOKEN, ALICE);
   const app = await start(t, fake, writeEnv(dir, "alice.example", ALICE.id, ALICE_TOKEN));
-  assert.equal((await app.call("threads_get_profile")).body["account"], "alice.example");
+  assert.equal((await app.call("threads_get_profile")).body["profile"], "alice.example");
   assert.equal(app.client.getServerVersion()?.name, "social-alice-example");
 });

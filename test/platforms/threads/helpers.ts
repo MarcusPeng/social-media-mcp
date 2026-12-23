@@ -31,10 +31,10 @@ export function tempDir(): string {
   return dir;
 }
 
-export function writeEnv(dir: string, account: string, userId: string, token: string, extra: Record<string, string> = {}): string {
-  const file = path.join(dir, `.env.${account}`);
+export function writeEnv(dir: string, profile: string, userId: string, token: string, extra: Record<string, string> = {}): string {
+  const file = path.join(dir, `.env.${profile}`);
   const values = {
-    SOCIAL_ACCOUNT: account, THREADS_USER_ID: userId, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret,
+    PROFILE_NAME: profile, THREADS_USER_ID: userId, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret,
     THREADS_ACCESS_TOKEN: token, ...extra,
   };
   writeFileSync(file, Object.entries(values).map(([key, value]) => `${key}=${value}\n`).join(""), { mode: 0o600 });
@@ -49,11 +49,11 @@ export interface Result {
 
 /** The server as main.ts builds it, in this process, with the fake clock and an MCP client. */
 export async function start(t: TestContext, fake: FakeThreads, envFile: string) {
-  const { account, threads: config } = loadFromFile(envFile, undefined, {});
+  const { profile, threads: config } = loadFromFile(envFile, undefined, {});
   const secrets = new Secrets();
   const threads = openThreads(config!, secrets, fake.clock);
   const { store } = threads;
-  const server = createServer({ account, secrets, threads });
+  const server = createServer({ profile, secrets, threads });
   const [near, far] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "1" });
   await Promise.all([server.connect(far), client.connect(near)]);

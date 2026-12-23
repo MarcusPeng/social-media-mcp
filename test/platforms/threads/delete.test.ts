@@ -20,7 +20,7 @@ test("a preview shows what would be deleted and deletes nothing", async (t) => {
   const { body, isError } = await app.call("threads_delete_post", { post_id: post.id });
   assert.equal(isError, false);
   assert.equal(body["executed"], false);
-  assert.equal(body["account"], "alice");
+  assert.equal(body["profile"], "alice");
   assert.deepEqual(body["target"], {
     id: post.id, media_type: "TEXT_POST", is_reply: false, text: "Old news", timestamp: "2030-01-10T12:00:00+0000", permalink: `https://threads.example/${post.id}`,
   });
@@ -52,7 +52,7 @@ test("own posts and own replies are deleted, and a repeat sends nothing", async 
   const post = fake.addPost(ALICE, "Mine");
   const reply = fake.addPost(ALICE, "My reply", fake.addPost(BOB, "Theirs"));
   for (const { id } of [reply, post]) {
-    assert.deepEqual((await remove(id)).body, { account: "alice", completed: true, already_deleted: false, confirmed_ids: [id] });
+    assert.deepEqual((await remove(id)).body, { profile: "alice", completed: true, already_deleted: false, confirmed_ids: [id] });
     assert.equal(fake.posts.has(id), false);
   }
   await app.stop();

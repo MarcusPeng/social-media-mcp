@@ -60,7 +60,7 @@ export async function manageReply(context: Context, open: () => Promise<Session>
     locked: true,
     preview_id: currentId(),
     username: session.username,
-    scope: canonical({ account: config.account, ...request, operation: "threads_manage_reply" }),
+    scope: canonical({ profile: config.profile, ...request, operation: "threads_manage_reply" }),
     executed: false,
     reply: { id: args.reply_id, username, media_type, text, timestamp, permalink },
     current_status: status,

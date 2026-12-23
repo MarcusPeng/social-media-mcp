@@ -9,10 +9,10 @@ import { createServer } from "./server.ts";
 
 const USAGE = `Usage: social-media-mcp [check | renew] --env <file> [--data <folder>]
 
-  (no command)        serve this one persona over stdio
+  (no command)        serve this one profile over stdio
   check               show each platform's account, token expiry and permissions
   renew               renew the tokens that are due
-  --env <file>        the env file of the persona (required, there is no default)
+  --env <file>        the env file of the profile (required, there is no default)
   --data <folder>     where state is kept (default: data/ next to the env file)
   --env-from-process  for containers only: take the settings from the process
                       environment instead of a file. Needs --data.`;
@@ -38,18 +38,18 @@ async function main(secrets: Secrets): Promise<number> {
     return 64;
   }
   const config = fromProcess ? loadFromProcess(values.data) : loadFromFile(values.env!, values.data);
-  const { account } = config;
+  const { profile } = config;
   const threads = config.threads && openThreads(config.threads, secrets, systemClock);
 
   if (command === "serve") {
-    serveStdio(() => createServer({ account, secrets, threads }), {
+    serveStdio(() => createServer({ profile, secrets, threads }), {
       onerror: (error) => console.error(secrets.redact(`social-media-mcp: ${error.message}`)),
     });
-    console.error(`social-media-mcp: serving "${account}"${threads ? ` on Threads (user ID ${threads.config.userId})` : ""}`);
+    console.error(`social-media-mcp: serving "${profile}"${threads ? ` on Threads (user ID ${threads.config.userId})` : ""}`);
     return 0;
   }
 
-  console.log(`account      ${account}`);
+  console.log(`profile      ${profile}`);
   if (!threads) return 0;
   const { lines, ok } = await checkThreads(threads, command === "renew");
   console.log(secrets.redact(`\n${lines.join("\n")}`));

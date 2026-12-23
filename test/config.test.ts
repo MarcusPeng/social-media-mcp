@@ -13,7 +13,7 @@ const load = (file: string, dataDir?: string, env = {}) => loadFromFile(file, da
 const rejects = (work: () => unknown, pattern: RegExp) =>
   assert.throws(work, (error: Error) => error instanceof ToolError && pattern.test(error.message) && !error.message.includes(ALICE_TOKEN));
 
-test("reads one persona and keeps its IDs as text", () => {
+test("reads one profile and keeps its IDs as text", () => {
   const dir = tempDir();
   const config = load(writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN));
   assert.equal(config.userId, "30000000000000017");
@@ -34,21 +34,21 @@ test("values that Docker would read differently are refused in both modes", () =
     rejects(() => loadFromFile(file, undefined, {}), /THREADS_ACCESS_TOKEN must be a plain value/);
     rejects(() => loadFromProcess("/data", parseEnvFile(readFileSync(file, "utf8"))), /THREADS_ACCESS_TOKEN must be a plain value/);
   }
-  assert.equal(parseEnvFile("\uFEFF# note\r\n\r\nSOCIAL_ACCOUNT=a\r\n")["SOCIAL_ACCOUNT"], "a");
+  assert.equal(parseEnvFile("\uFEFF# note\r\n\r\nPROFILE_NAME=a\r\n")["PROFILE_NAME"], "a");
 });
 
 test("mistakes in the env file never print the line", () => {
   rejects(() => parseEnvFile(ALICE_TOKEN), /^line 1 of the env file is not KEY=VALUE/);
   rejects(() => parseEnvFile(`${ALICE_TOKEN.replaceAll("-", "_")}=x`), /^Unknown setting on line 1/);
-  rejects(() => parseEnvFile("SOCIAL_ACOUNT=x"), /Unknown setting SOCIAL_ACOUNT/);
-  rejects(() => parseEnvFile("SOCIAL_ACCOUNT=x\nSOCIAL_ACCOUNT=y"), /set twice/);
+  rejects(() => parseEnvFile("PROFILE_NAEM=x"), /Unknown setting PROFILE_NAEM/);
+  rejects(() => parseEnvFile("PROFILE_NAME=x\nPROFILE_NAME=y"), /set twice/);
   rejects(() => loadFromFile(path.join(tempDir(), ".env.none"), undefined, {}), /Cannot read/);
 });
 
-test("account names are safe folder names on every system", () => {
+test("profile names are safe folder names on every system", () => {
   for (const name of ["..", "a/b", "a\\b", "Alice", "con", "com1", "nul", "con.x", "com1.a.b", ".a", "a.", "a..b", ".", "a b", "-a", "a".repeat(33)]) {
     const values = parseEnvFile(readFileSync(writeEnv(tempDir(), "x", ALICE.id, ALICE_TOKEN), "utf8"));
-    rejects(() => loadFromProcess("/data", { ...values, SOCIAL_ACCOUNT: name }), /SOCIAL_ACCOUNT/);
+    rejects(() => loadFromProcess("/data", { ...values, PROFILE_NAME: name }), /PROFILE_NAME/);
   }
 });
 
@@ -64,7 +64,7 @@ test(".env.example is accepted once the placeholders are filled in", () => {
   const text = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
   rejects(() => loadFromProcess("/data", parseEnvFile(text)), /does not look like a real value/);
   const filled = text.replaceAll(/=replace-with-.*/g, "=0123456789abcdef0123");
-  assert.equal(loadFromProcess("/data", parseEnvFile(filled)).account, "example");
+  assert.equal(loadFromProcess("/data", parseEnvFile(filled)).profile, "example");
 });
 
 test("files other users can read are refused, and new state is private", { skip: !posix }, () => {
@@ -108,22 +108,25 @@ const settings = (change: Record<string, string>) =>
 test("a partly filled platform is refused with the names of the missing fields", () => {
   rejects(() => loadFromProcess("/data", settings({ THREADS_USER_ID: "", THREADS_APP_SECRET: "" })), /Missing: THREADS_USER_ID, THREADS_APP_SECRET\./);
   // An optional field alone also shows that Threads was meant.
-  rejects(() => loadFromProcess("/data", { SOCIAL_ACCOUNT: "alice", THREADS_TIME_ZONE: "UTC" }),
+  rejects(() => loadFromProcess("/data", { PROFILE_NAME: "alice", THREADS_TIME_ZONE: "UTC" }),
     /Missing: THREADS_USER_ID, THREADS_APP_ID, THREADS_APP_SECRET, THREADS_ACCESS_TOKEN\./);
 });
 
-test("without any platform or persona the server refuses", () => {
+test("without any platform or profile the server refuses", () => {
   const empty = settings({ THREADS_USER_ID: "", THREADS_APP_ID: "", THREADS_APP_SECRET: "", THREADS_ACCESS_TOKEN: "" });
-  for (const values of [empty, { SOCIAL_ACCOUNT: "alice" }]) rejects(() => loadFromProcess("/data", values), /No platform is filled in/);
-  rejects(() => loadFromProcess("/data", settings({ SOCIAL_ACCOUNT: "" })), /SOCIAL_ACCOUNT is missing/);
+  for (const values of [empty, { PROFILE_NAME: "alice" }]) rejects(() => loadFromProcess("/data", values), /No platform is filled in/);
+  rejects(() => loadFromProcess("/data", settings({ PROFILE_NAME: "" })), /PROFILE_NAME is missing/);
 });
 
-test("the old field name is answered with what to rename", () => {
-  rejects(() => parseEnvFile("THREADS_ACCOUNT=alice"), /now called SOCIAL_ACCOUNT\. Rename it/);
-  rejects(() => loadFromProcess("/data", settings({ SOCIAL_ACCOUNT: "", THREADS_ACCOUNT: "alice" })), /now called SOCIAL_ACCOUNT/);
+test("the old field names are answered with what to rename", () => {
+  for (const old of ["THREADS_ACCOUNT", "SOCIAL_ACCOUNT"]) {
+    const message = new RegExp(`^${old} is now called PROFILE_NAME\\. Rename it to PROFILE_NAME`);
+    rejects(() => parseEnvFile(`${old}=alice`), message);
+    rejects(() => loadFromProcess("/data", settings({ PROFILE_NAME: "", [old]: "alice" })), message);
+  }
 });
 
-test("one persona's platforms do not wait for each other", async () => {
+test("one profile's platforms do not wait for each other", async () => {
   const dir = path.join(tempDir(), "alice");
   const [threads, other] = ["threads", "other"].map((name) => new Store({ stateDir: path.join(dir, name), userId: ALICE.id }));
   await threads!.withLock("publish", 0, () => other!.withLock("publish", 0, async () => undefined));

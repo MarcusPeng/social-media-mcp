@@ -38,7 +38,7 @@ export async function deletePost(context: Context, open: () => Promise<Session>,
     locked: true,
     preview_id: previewId,
     username: session.username,
-    scope: canonical({ account: config.account, ...request, operation: "threads_delete_post" }),
+    scope: canonical({ profile: config.profile, ...request, operation: "threads_delete_post" }),
     executed: false,
   };
   try {

@@ -1,4 +1,4 @@
-// Proves that env files and account state cannot get into Git, the npm package or the Docker context.
+// Proves that env files and profile state cannot get into Git, the npm package or the Docker context.
 // Works on a temporary copy with planted files. `--docker` also asks a real Docker daemon.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

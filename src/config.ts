@@ -3,14 +3,16 @@ import path from "node:path";
 import { badConfig, ToolError } from "./errors.ts";
 import { readThreadsConfig, THREADS_KEYS, type ThreadsConfig } from "./platforms/threads/config.ts";
 
-/** One persona, with the platforms that are filled in. */
+/** One profile, with the platforms that are filled in. */
 export interface Config {
-  account: string;
+  profile: string;
   threads: ThreadsConfig | undefined;
 }
 
-const KNOWN: readonly string[] = ["SOCIAL_ACCOUNT", ...THREADS_KEYS];
-const RENAMED = "THREADS_ACCOUNT is now called SOCIAL_ACCOUNT. Rename it and keep its value.";
+const KNOWN: readonly string[] = ["PROFILE_NAME", ...THREADS_KEYS];
+/** Earlier names of PROFILE_NAME. */
+const OLD_NAMES = ["THREADS_ACCOUNT", "SOCIAL_ACCOUNT"];
+const renamed = (key: string) => badConfig(`${key} is now called PROFILE_NAME. Rename it to PROFILE_NAME and keep its value.`);
 
 type Values = Record<string, string | undefined>;
 
@@ -36,9 +38,9 @@ export function parseEnvFile(text: string): Values {
     // The line's content is never shown, since it may be a misplaced secret.
     if (!match) throw badConfig(`${where} is not KEY=VALUE.`);
     const key = match[1]!;
-    if (key === "THREADS_ACCOUNT") throw badConfig(RENAMED);
+    if (OLD_NAMES.includes(key)) throw renamed(key);
     if (!KNOWN.includes(key)) {
-      throw badConfig(/^(SOCIAL|THREADS)_/.test(key) ? `Unknown setting ${key}.` : `Unknown setting on ${where}.`);
+      throw badConfig(/^(PROFILE|THREADS)_/.test(key) ? `Unknown setting ${key}.` : `Unknown setting on ${where}.`);
     }
     if (key in values) throw badConfig(`${key} is set twice in the env file.`);
     values[key] = match[2]!;
@@ -80,13 +82,13 @@ function build(values: Values, dataDir: string): Config {
     }
     return text;
   };
-  if (values["THREADS_ACCOUNT"]) throw badConfig(RENAMED);
-  const account = value("SOCIAL_ACCOUNT");
-  if (!account) throw badConfig("SOCIAL_ACCOUNT is missing.");
-  if (!/^(?!.*\.\.)[a-z0-9]([a-z0-9._-]{0,30}[a-z0-9_-])?$/.test(account) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/.test(account)) {
-    throw badConfig("SOCIAL_ACCOUNT must be 1-32 lower-case letters, digits, dots, - or _, start with a letter or digit, not end with a dot or contain two in a row, and not be a reserved Windows name.");
+  for (const key of OLD_NAMES) if (values[key]) throw renamed(key);
+  const profile = value("PROFILE_NAME");
+  if (!profile) throw badConfig("PROFILE_NAME is missing.");
+  if (!/^(?!.*\.\.)[a-z0-9]([a-z0-9._-]{0,30}[a-z0-9_-])?$/.test(profile) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/.test(profile)) {
+    throw badConfig("PROFILE_NAME must be 1-32 lower-case letters, digits, dots, - or _, start with a letter or digit, not end with a dot or contain two in a row, and not be a reserved Windows name.");
   }
-  const threads = readThreadsConfig(value, account, path.join(path.resolve(dataDir), account));
+  const threads = readThreadsConfig(value, profile, path.join(path.resolve(dataDir), profile));
   if (!threads) throw badConfig("No platform is filled in. Fill in all required fields of at least one platform. Available: Threads.");
-  return { account, threads };
+  return { profile, threads };
 }

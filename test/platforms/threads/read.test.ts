@@ -24,7 +24,7 @@ test("the tools are the thirteen of this version", async (t) => {
 test("get_profile returns the exact ID", async (t) => {
   const { app } = await setup(t);
   const { body } = await app.call("threads_get_profile");
-  assert.equal(body["account"], "alice");
+  assert.equal(body["profile"], "alice");
   assert.equal(body["id"], "30000000000000017");
   assert.equal(body["username"], "alice.example");
 });

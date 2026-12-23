@@ -63,7 +63,7 @@ export function plan(config: ThreadsConfig, operation: Operation, args: WriteArg
   for (const [index, item] of args.parts.entries()) {
     checkPart(item, { reply: index > 0 || operation === "reply_to_post", only: args.parts.length === 1 });
   }
-  const scope = canonical({ account: config.account, user_id: config.userId, operation: `threads_${operation}`, arguments: content });
+  const scope = canonical({ profile: config.profile, user_id: config.userId, operation: `threads_${operation}`, arguments: content });
   if (BIDI_CONTROL.test(scope)) {
     throw new ToolError("INVALID_ARGUMENTS", "The content contains invisible text-direction characters.");
   }
@@ -77,7 +77,7 @@ export function plan(config: ThreadsConfig, operation: Operation, args: WriteArg
     quote_post_id: root.quote_post_id,
     attachment: root.text || root.media ? undefined : (root.gif_attachment ?? root.text_attachment),
   };
-  // The account name is only a label. The user ID is what binds a preview to one account.
+  // The profile name is only a label. The user ID is what binds a preview to one account.
   const previewId = sha256(canonical({ user_id: config.userId, operation, arguments: content }));
   return { parts: args.parts, previewId, fingerprint: sha256(canonical(same)), scope };
 }

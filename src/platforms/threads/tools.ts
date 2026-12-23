@@ -52,7 +52,7 @@ export async function checkThreads({ config, sessions }: Threads, renew: boolean
 }
 
 export function registerThreads(server: McpServer, run: Run, { config, store, sessions, clock }: Threads): void {
-  const who = `the Threads account of "${config.account}" (user ID ${config.userId})`;
+  const who = `the Threads account of profile "${config.profile}" (user ID ${config.userId})`;
 
   const read = <S extends z.ZodObject>(
     name: string, inputSchema: S, description: string, work: (args: z.infer<S>) => Promise<Json>,

@@ -21,9 +21,9 @@ test("nothing is sent without execute and the matching preview", async (t) => {
   const { fake, app } = await setup(t);
   const { body } = await app.call("threads_publish_post", say("Hello"));
   assert.deepEqual({ ...body, preview_id: "", scope: "" }, {
-    account: "alice", locked: true, preview_id: "", username: "alice.example", scope: "", executed: false,
+    profile: "alice", locked: true, preview_id: "", username: "alice.example", scope: "", executed: false,
   });
-  assert.deepEqual(JSON.parse(body["scope"]), { account: "alice", user_id: ALICE.id, operation: "threads_publish_post", arguments: say("Hello") });
+  assert.deepEqual(JSON.parse(body["scope"]), { profile: "alice", user_id: ALICE.id, operation: "threads_publish_post", arguments: say("Hello") });
   for (const args of [
     { ...say("Hello"), mode: "execute" },
     { ...say("Hello!"), mode: "execute", preview_id: body["preview_id"] },

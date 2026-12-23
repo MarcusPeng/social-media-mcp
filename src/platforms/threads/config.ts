@@ -2,8 +2,7 @@ import path from "node:path";
 import { badConfig } from "../../errors.ts";
 
 export interface ThreadsConfig {
-  /** The persona's label. */
-  account: string;
+  profile: string;
   userId: string;
   appId: string;
   appSecret: string;
@@ -17,7 +16,7 @@ const REQUIRED = ["THREADS_USER_ID", "THREADS_APP_ID", "THREADS_APP_SECRET", "TH
 export const THREADS_KEYS = [...REQUIRED, "THREADS_DAILY_REPLY_LIMIT", "THREADS_TIME_ZONE"];
 
 /** Undefined if no Threads field is filled in. `value` returns a field's text, or "" if it is empty. */
-export function readThreadsConfig(value: (key: string) => string, account: string, accountDir: string): ThreadsConfig | undefined {
+export function readThreadsConfig(value: (key: string) => string, profile: string, profileDir: string): ThreadsConfig | undefined {
   if (!THREADS_KEYS.some(value)) return undefined;
   const missing = REQUIRED.filter((key) => !value(key));
   if (missing.length) throw badConfig(`Threads is only partly filled in. Missing: ${missing.join(", ")}. To leave Threads out, empty all THREADS_ fields.`);
@@ -43,13 +42,13 @@ export function readThreadsConfig(value: (key: string) => string, account: strin
     throw badConfig("THREADS_TIME_ZONE must be an IANA name such as Europe/Paris.");
   }
   return {
-    account,
+    profile,
     userId: value("THREADS_USER_ID"),
     appId: value("THREADS_APP_ID"),
     appSecret: value("THREADS_APP_SECRET"),
     envToken: value("THREADS_ACCESS_TOKEN"),
     dailyReplyLimit: limit ? Number(limit) : undefined,
     timeZone,
-    stateDir: path.join(accountDir, "threads"),
+    stateDir: path.join(profileDir, "threads"),
   };
 }

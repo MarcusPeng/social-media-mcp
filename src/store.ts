@@ -56,7 +56,7 @@ function createPrivate(file: string): void {
   }
 }
 
-/** Durable state of one persona on one platform. SQLite provides the atomic writes and the cross-process locks. */
+/** Durable state of one profile on one platform. SQLite provides the atomic writes and the cross-process locks. */
 export class Store {
   private readonly dir: string;
   private readonly db: DatabaseSync;
@@ -85,7 +85,7 @@ export class Store {
       this.close();
       throw new ToolError(
         "STATE_BELONGS_TO_ANOTHER_ACCOUNT",
-        `${this.dir} was created for a different user ID. Use another SOCIAL_ACCOUNT or data folder.`,
+        `${this.dir} was created for a different user ID. Use another PROFILE_NAME or data folder.`,
       );
     }
   }

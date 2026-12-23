@@ -23,7 +23,7 @@ async function setup(t: TestContext) {
     server.close();
   });
   const env: Record<string, string> = { FAKE_THREADS_PORT: String(port) };
-  for (const [key, value] of Object.entries(process.env)) if (value !== undefined && !/^(SOCIAL|THREADS)_/.test(key)) env[key] = value;
+  for (const [key, value] of Object.entries(process.env)) if (value !== undefined && !/^(PROFILE|SOCIAL|THREADS)_/.test(key)) env[key] = value;
   return { fake, env, dir: tempDir() };
 }
 
@@ -55,7 +55,7 @@ test("without an env file the server refuses to start", async (t) => {
   const { fake, env, dir } = await setup(t);
   const envFile = writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN);
   for (const args of [[], ["check"], ["--env"], ["--env", envFile, "--env-from-process"], ["other", "--env", envFile], ["--unknown"]]) {
-    const { code, output } = await run(args, { ...env, SOCIAL_ACCOUNT: "alice" });
+    const { code, output } = await run(args, { ...env, PROFILE_NAME: "alice" });
     assert.notEqual(code, 0, args.join(" "));
     assert.match(output, /--env <file>/);
   }
@@ -75,7 +75,7 @@ test("container mode reads the process environment and needs a data folder", asy
   const { fake, env, dir } = await setup(t);
   fake.addToken(ALICE_TOKEN, ALICE);
   const settings = {
-    ...env, SOCIAL_ACCOUNT: "alice", THREADS_USER_ID: ALICE.id, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret, THREADS_ACCESS_TOKEN: ALICE_TOKEN,
+    ...env, PROFILE_NAME: "alice", THREADS_USER_ID: ALICE.id, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret, THREADS_ACCESS_TOKEN: ALICE_TOKEN,
   };
   assert.match((await run(["--env-from-process", "check"], settings)).output, /needs --data/);
   const { code, output } = await run(["--env-from-process", "--data", path.join(dir, "volume"), "check"], settings);
@@ -83,7 +83,7 @@ test("container mode reads the process environment and needs a data folder", asy
   assert.match(output, /@alice\.example \(30000000000000017\)/);
 });
 
-test("check reports account, expiry and permissions without secrets, and renew does nothing early", async (t) => {
+test("check reports profile, account, expiry and permissions without secrets, and renew does nothing early", async (t) => {
   const { fake, env, dir } = await setup(t);
   fake.addToken(ALICE_TOKEN, ALICE, { scopes: ["threads_basic", "threads_content_publish"] });
   const envFile = writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN);
@@ -141,7 +141,7 @@ test("a client that uses the 2025 handshake is served too", async (t) => {
   assert.equal((await once(child, "close"))[0], 0);
 });
 
-test("two processes sharing one account publish once and renew once", async (t) => {
+test("two processes sharing one profile publish once and renew once", async (t) => {
   const { fake, env, dir } = await setup(t);
   fake.addToken(ALICE_TOKEN, ALICE, { ageDays: 46 });
   const envFile = writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN);
