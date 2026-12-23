@@ -7,7 +7,7 @@ import { requireScopes, type Session, sha256 } from "./session.ts";
 const BASIC = "id,username,media_type,permalink,text,timestamp,has_replies,is_quote_post,media_product_type,media_url,shortcode,thumbnail_url,children,quoted_post,reposted_post,gif_url";
 const POSTS = `${BASIC},owner,alt_text,link_attachment_url,reply_audience,poll_attachment,topic_tag,is_spoiler_media,text_entities,text_attachment,allowlisted_country_codes,ghost_post_status,ghost_post_expiration_timestamp,is_verified,profile_picture_url`;
 const SINGLE = `${POSTS},is_reply,is_reply_owned_by_me,root_post,replied_to,hide_status`;
-const REPLIES = `${BASIC},root_post,replied_to,is_reply,is_reply_owned_by_me,reply_audience,topic_tag,is_verified,profile_picture_url,hide_status,poll_attachment`;
+export const REPLIES = `${BASIC},root_post,replied_to,is_reply,is_reply_owned_by_me,reply_audience,topic_tag,is_verified,profile_picture_url,hide_status,poll_attachment`;
 const PROFILE = "id,username,name,threads_biography,is_verified,threads_profile_picture_url,is_eligible_for_geo_gating";
 const EARLIEST_INSIGHTS = 1_712_991_600;
 
@@ -34,6 +34,7 @@ export const readSchemas = {
     ...page,
     reverse: z.boolean().optional(),
     scope: z.enum(["replies", "conversation", "pending_replies"]).optional().describe("Default replies (top level)"),
+    approval_status: z.enum(["pending", "ignored"]).optional().describe("Only with scope=pending_replies. Default both"),
   }),
   get_trending_topics: z.strictObject({ country_code: z.enum(["BR", "JP", "TW", "US", "VN"]) }),
   get_post_insights: z.strictObject({ post_id: id, metrics: z.array(z.enum(POST_METRICS)).min(1).max(6).optional() }),
@@ -195,8 +196,9 @@ export async function getReplies(session: Session, args: Args<"get_replies">): P
     throw invalid("post_id is a reply. Use its main post (root_post) with scope=conversation.");
   }
   const scope = args.scope ?? "replies";
+  if (args.approval_status && scope !== "pending_replies") throw invalid("approval_status needs scope=pending_replies.");
   const fields = scope === "pending_replies" ? `${REPLIES},reply_approval_status` : REPLIES;
-  return readPage(session, `${args.post_id}/${scope}`, { fields, reverse: args.reverse?.toString() }, args, (row) => {
+  return readPage(session, `${args.post_id}/${scope}`, { fields, reverse: args.reverse?.toString(), approval_status: args.approval_status }, args, (row) => {
     const root = refOf(row["root_post"]);
     if (root !== undefined && root !== args.post_id) return undefined;
     return { ...pick(row, fields), root_post: args.post_id, replied_to: refOf(row["replied_to"]) };

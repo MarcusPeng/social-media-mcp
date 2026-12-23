@@ -33,7 +33,7 @@ export interface PartState {
   postedAt?: number;
 }
 
-export type Outcome = "in_progress" | "published" | "partial" | "failed" | "uncertain" | "deleted";
+export type Outcome = "in_progress" | "published" | "partial" | "failed" | "uncertain" | "deleted" | "done";
 
 export interface Receipt {
   id: number;
@@ -107,8 +107,10 @@ export class Store {
     this.db.prepare("INSERT OR REPLACE INTO kv VALUES ('token', ?)").run(JSON.stringify(state));
   }
 
-  latestReceipt(fingerprint: string): Receipt | undefined {
-    const row = this.db.prepare("SELECT * FROM receipts WHERE fingerprint = ? ORDER BY id DESC LIMIT 1").get(fingerprint);
+  latestReceipt(fingerprint: string, outcome?: Outcome): Receipt | undefined {
+    const row = this.db
+      .prepare("SELECT * FROM receipts WHERE fingerprint = ? AND outcome = coalesce(?, outcome) ORDER BY id DESC LIMIT 1")
+      .get(fingerprint, outcome ?? null);
     return row && {
       id: row["id"] as number,
       fingerprint,
@@ -151,7 +153,7 @@ export class Store {
    * Runs `work` while holding a lock shared by every process that uses this folder.
    * The lock is an open SQLite transaction, so the operating system releases it if the holder dies.
    */
-  async withLock<T>(name: "token" | "publish" | "delete", waitMs: number, work: () => Promise<T>): Promise<T> {
+  async withLock<T>(name: "token" | "publish" | "delete" | "manage", waitMs: number, work: () => Promise<T>): Promise<T> {
     const file = path.join(this.dir, `${name}.lock`);
     createPrivate(file);
     const lock = new DatabaseSync(file, { timeout: 0 });

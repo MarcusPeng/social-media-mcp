@@ -4,6 +4,7 @@ import type { Clock, Json } from "./api.ts";
 import type { Config } from "./config.ts";
 import { deletePost, deleteSchema } from "./delete.ts";
 import { type Secrets, ToolError } from "./errors.ts";
+import { manageReply, manageSchema } from "./manage.ts";
 import { publish, writeSchemas } from "./publish.ts";
 import {
   getAccountInsights, getOwnPost, getPostInsights, getPosts, getProfile, getReplies, getTrendingTopics, readSchemas,
@@ -87,6 +88,11 @@ export function createServer({ config, store, secrets, sessions, clock }: App): 
     "reply_to_post",
     { description: `Preview, then send, a reply under a main post of ${who}.`, inputSchema: writeSchemas.reply_to_post, annotations },
     (args) => run(args, () => publish(context, open, "reply_to_post", args)),
+  );
+  server.registerTool(
+    "manage_reply",
+    { description: `Preview, then hide, unhide, approve or ignore, a reply under a main post of ${who}.`, inputSchema: manageSchema, annotations },
+    (args) => run(args, () => manageReply(context, open, args)),
   );
   server.registerTool(
     "delete_post",

@@ -10,15 +10,15 @@ async function setup(t: TestContext) {
   return { fake, app: await start(t, fake, writeEnv(tempDir(), "alice", ALICE.id, ALICE_TOKEN)) };
 }
 
-test("the tools are the ten of this version", async (t) => {
+test("the tools are the eleven of this version", async (t) => {
   const { app } = await setup(t);
   const { tools } = await app.client.listTools();
   assert.deepEqual(tools.map(({ name }) => name).sort(), [
     "delete_post", "get_account_insights", "get_post", "get_post_insights", "get_posts", "get_profile", 
-    "get_replies", "get_trending_topics", "publish_post", "reply_to_post",
+    "get_replies", "get_trending_topics", "manage_reply", "publish_post", "reply_to_post",
   ]);
   assert.ok(tools.every(({ inputSchema }) => inputSchema["additionalProperties"] === false));
-  assert.deepEqual(tools.filter(({ annotations }) => !annotations?.readOnlyHint).map(({ name }) => name).sort(), ["delete_post", "publish_post", "reply_to_post"]);
+  assert.deepEqual(tools.filter(({ annotations }) => !annotations?.readOnlyHint).map(({ name }) => name).sort(), ["delete_post", "manage_reply", "publish_post", "reply_to_post"]);
 });
 
 test("get_profile returns the exact ID", async (t) => {
