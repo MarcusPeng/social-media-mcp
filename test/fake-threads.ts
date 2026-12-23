@@ -116,10 +116,12 @@ export class FakeThreads {
     return { status, body: { error: { message, type: "OAuthException", code, error_subcode: subcode, fbtrace_id: "FakeTrace1" } } };
   }
 
-  private row(post: FakePost) {
+  /** Like Meta, names the owner of main posts only. */
+  private row(post: FakePost, viewer: FakeUser) {
     return {
-      id: post.id, owner: { id: post.user.id }, username: post.user.username, text: post.text, is_reply: post.root !== undefined,
-      ...(post.root ? { root_post: { id: post.root }, replied_to: { id: post.repliedTo } } : {}),
+      id: post.id, username: post.user.username, text: post.text, is_reply: post.root !== undefined,
+      is_reply_owned_by_me: post.root !== undefined && post.user.id === viewer.id,
+      ...(post.root ? { root_post: { id: post.root }, replied_to: { id: post.repliedTo } } : { owner: { id: post.user.id } }),
     };
   }
 
@@ -160,7 +162,7 @@ export class FakeThreads {
       const end = start + Number(params.get("limit"));
       const more = end < all.length;
       return { body: {
-        data: all.slice(start, end).map((post) => this.row(post)),
+        data: all.slice(start, end).map((post) => this.row(post, user)),
         paging: { cursors: { after: String(end) }, ...(more ? { next: `https://graph.threads.com/x?access_token=${bearer}` } : {}) },
       } };
     }
@@ -189,9 +191,9 @@ export class FakeThreads {
     if (!post) return FakeThreads.error(400, 100, "Object does not exist", 33);
     if (edge) {
       const rows = [...this.posts.values()].filter((item) => item.root === post.id && (edge === "conversation" || item.repliedTo === post.id));
-      return { body: { data: rows.map((item) => this.row(item)) } };
+      return { body: { data: rows.map((item) => this.row(item, user)) } };
     }
-    return { body: this.row(post) };
+    return { body: this.row(post, user) };
   }
 
   /** Lets child processes use this instance. See fake-fetch.ts. */

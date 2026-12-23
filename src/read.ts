@@ -66,9 +66,11 @@ function timeParams(args: { since?: number | undefined; until?: number | undefin
   return { since: args.since?.toString(), until: args.until?.toString() };
 }
 
-/** Fails unless the row is a post of this account. */
+/** Fails unless the row is a post of this account. Meta names no owner for replies and marks the account's own instead. */
 function own(row: Json, session: Session): Json {
-  if (refOf(row["owner"]) !== session.userId || row["username"] !== session.username) {
+  const owner = refOf(row["owner"]);
+  const mine = owner === undefined ? row["is_reply"] === true && row["is_reply_owned_by_me"] === true : owner === session.userId;
+  if (!mine || row["username"] !== session.username) {
     throw new ToolError("OUTSIDE_ACCOUNT_OR_INVALID_TARGET", "That post does not belong to this account.");
   }
   const post = pick(row, SINGLE);
@@ -138,7 +140,10 @@ export function getPosts(session: Session, args: Args<"get_posts">, clock: Clock
 
 export async function getReplies(session: Session, args: Args<"get_replies">): Promise<Json> {
   requireScopes(session, "threads_read_replies");
-  await getOwnPost(session, args.post_id);
+  const post = await getOwnPost(session, args.post_id);
+  if (post["is_reply"] === true) {
+    throw invalid("post_id is a reply. Use its main post (root_post) with scope=conversation.");
+  }
   const scope = args.scope ?? "replies";
   const fields = scope === "pending_replies" ? `${REPLIES},reply_approval_status` : REPLIES;
   return readPage(session, `${args.post_id}/${scope}`, { fields, reverse: args.reverse?.toString() }, args, (row) => {

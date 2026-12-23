@@ -65,8 +65,8 @@ export function createServer({ config, store, secrets, sessions, clock }: App): 
   read("get_profile", readSchemas.get_profile, "Read the profile and token expiry of", async () => getProfile(await sessions.open()));
   read("get_posts", readSchemas.get_posts, "List main posts, newest first, without reposts unless include_reposts is true, of", async (args) =>
     getPosts(await sessions.open(), args, clock));
-  read("get_post", readSchemas.get_post, "Read one post of", async ({ post_id }) => getOwnPost(await sessions.open(), post_id));
-  read("get_replies", readSchemas.get_replies, "Read replies under a post. scope=conversation includes nested replies. The post must belong to", async (args) =>
+  read("get_post", readSchemas.get_post, "Read one post or reply of", async ({ post_id }) => getOwnPost(await sessions.open(), post_id));
+  read("get_replies", readSchemas.get_replies, "Read replies under a main post. scope=conversation includes nested replies. The post must belong to", async (args) =>
     getReplies(await sessions.open(), args));
   read("get_trending_topics", readSchemas.get_trending_topics, "Read trending topics of a country. For viewing only, through", async (args) =>
     getTrendingTopics(await sessions.open(), args));

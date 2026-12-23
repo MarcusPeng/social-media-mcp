@@ -72,6 +72,18 @@ test("posts of others cannot be read through the account tools", async (t) => {
   assert.match(body["text_fingerprint"], /^[0-9a-f]{64}$/);
 });
 
+test("the account's own replies can be read, but not the replies of others", async (t) => {
+  const { fake, app } = await setup(t);
+  const mine = fake.addPost(ALICE, "Mine");
+  const own = fake.addPost(ALICE, "My reply", mine);
+  const theirs = fake.addPost(BOB, "Their reply", mine);
+  assert.equal((await app.call("get_post", { post_id: own.id })).body["text"], "My reply");
+  assert.equal((await app.call("get_post_insights", { post_id: own.id })).isError, false);
+  assert.equal((await app.call("get_post", { post_id: theirs.id })).body["error"], "OUTSIDE_ACCOUNT_OR_INVALID_TARGET");
+  // Nested replies are found through the main post.
+  assert.equal((await app.call("get_replies", { post_id: own.id })).body["error"], "INVALID_ARGUMENTS");
+});
+
 test("insights name the metrics that are missing", async (t) => {
   const { fake, app } = await setup(t);
   const { id: post_id } = fake.addPost(ALICE, "Mine");
