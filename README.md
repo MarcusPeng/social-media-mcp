@@ -2,7 +2,7 @@
 
 An MCP server that lets an agent use social media through **exactly one profile**. It supports the [Threads API](https://developers.facebook.com/documentation/threads) and [Facebook Pages](https://developers.facebook.com/documentation/pages-api/overview). Instagram and X are planned, but nothing has been built for them yet.
 
-> **Facebook support has never been used on the real Facebook.** It follows Meta's documentation for Graph API v27.0 and was tested only against an imitation. Try it on a test Page first.
+> **Facebook support is new.** It was tried once on the real Facebook, on one Page. See [What was tested](#what-was-tested).
 >
 > **While your Meta app is in development mode, only people with a role in the app can see what it posts to Facebook.** The post succeeds and you can see it, but the public cannot. See [Who can see Facebook posts](#who-can-see-facebook-posts).
 
@@ -247,7 +247,7 @@ The 30-day duplicate rule still applies after a deletion: the same opening canno
 
 All five writing tools work in the same two steps: preview, then the same arguments with `mode: "execute"` and the `preview_id`.
 
-**Publishing.** `facebook_publish_post` takes `text`, a `link_attachment` or up to 10 photos as `media`, and an optional `scheduled_publish_time` in Unix seconds, 10 minutes to 30 days ahead. A link preview and photos cannot be combined. Photos must be at a public HTTPS address without a query string and have at most 10 MB. They are uploaded unpublished and then attached to one post, so a failed call leaves no visible photos. Meta deletes unused ones after about a day.
+**Publishing.** `facebook_publish_post` takes `text`, a `link_attachment` or up to 10 photos as `media`, and an optional `scheduled_publish_time` in Unix seconds, 10 minutes to 30 days ahead. A link preview and photos cannot be combined. Photos must be at a public HTTPS address without a query string and have at most 10 MB. They are uploaded unpublished and then attached to one post, so a failed call leaves no visible photos. Meta deletes unused ones after about a day. With the first photo post, Facebook also creates its standard album for such photos. It stays, empty, when the post is deleted.
 
 **Lost answers.** The same result names as for Threads apply. After `PUBLISH_UNCERTAIN`, repeat the same call. The server then looks through the published and scheduled posts, or the comments. It reports success only if exactly one item matches in text, time and app, photo or scheduled time. Otherwise the call stays uncertain, **nothing is sent again** for 30 days, and `similar_ids` names items worth a look. If you have checked on Facebook that the post is missing, publish it with a changed text.
 
@@ -259,7 +259,7 @@ All five writing tools work in the same two steps: preview, then the same argume
 
 **Deleting is permanent.** The preview shows the post or comment. After `DELETE_UNCERTAIN` or another `_UNCERTAIN` result, repeat the same call to find out.
 
-**Metrics.** Meta has retired most reach and impression metrics. The tools offer only the ones it still documents, and `unavailable_metrics` names those without data. Meta has Page metrics only for Pages with at least 100 likes, for at most 90 days per request.
+**Metrics.** Meta has retired most reach and impression metrics. The tools offer only the ones it still documents, and `unavailable_metrics` names those without data. Meta gives them for at most 90 days per request. Its documentation says that a Page needs 100 likes, but a Page without any likes got them too.
 
 **Limits.** Meta allows a Page 4,800 calls per day for each person who engaged with it, so a new test Page can reach the limit quickly. The error is then `RATE_LIMITED`, with `retry_after_minutes` if Meta gives a time. Meta's lists show about 600 posts per year.
 
@@ -310,18 +310,33 @@ Not yet tried on the real Threads:
 
 ### Facebook
 
-**Nothing has been tried on the real Facebook yet.** Meta's documentation leaves these points open or contradicts itself:
+In December 2026, these were tried on the real Facebook, on macOS with one Page, a token without an end date and six short-lived posts:
 
-- whether publishing, scheduling and `facebook_delete_post` work for every Page and app. One page of the documentation describes deleting, another says only selected developers can do it, and an old changelog says scheduling is not available on the new Pages experience
-- whether posts of a Live app without App Review are public
-- which fields the lists really return. The search after a lost answer needs `from` and, for posts without photos, `application`. If they are missing, the result stays uncertain and nothing is sent twice
-- the `is_hidden` and `can_hide` fields of comments, which the current reference does not list
-- a post with exactly one photo, alt text, and scheduled posts with photos
-- the metrics, and which end dates Meta reports for Page tokens
+| Tried on the real Facebook | Result |
+|---|---|
+| Check, Page, posts, scheduled posts, comments, Page and post metrics | Works |
+| Paging forward and back | Works, with lists of 1 item |
+| Text post, link post, one photo, two photos in order, alt text | Works |
+| Scheduling a post with a photo three days ahead | Works |
+| Editing a published and a scheduled post | Works |
+| Comment on the Page's own post, reply to it, deleting both | Works |
+| Deleting published and scheduled posts, including their photos | Works |
+| Refusing duplicates | Works |
+| Finding link, photo and scheduled posts after a lost answer, and finding that a post is gone | Works. The loss was simulated in a copy of the state |
+
+Not yet tried on the real Facebook, or still unclear:
+
+- **who can see the posts.** Facebook refused a plain signed-out request for the test post, and also one for an older post made by hand, so this shows nothing
+- a Live app, and whether it needs App Review
+- hiding and unhiding, which needs a comment from someone else. Facebook marks the Page's own comments as not hideable
+- a scheduled post that really goes out, and a scheduled post without a photo
+- finding a comment or a plain text post after a lost answer
+- high usage, long lists and Pages with many comments
+- what happens when the token stops working
 
 ### Other systems
 
-The Facebook part was developed and tested only on macOS. For the rest, on Linux and Windows, only the automated tests were run. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux, starts, and refuses to run without settings, but was not used with a real account.
+The Facebook part was tested only on macOS. For the rest, on Linux and Windows, only the automated tests were run. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux, starts, and refuses to run without settings, but was not used with a real account.
 
 ## Security
 
