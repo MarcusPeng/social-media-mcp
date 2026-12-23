@@ -11,6 +11,9 @@ export const control = {
 
 export const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+/** Says in every preview for whom something would be done, in the same fields on every platform. The profile is added to every answer. */
+export const accountFields = (platform: string, name: string, id: string) => ({ platform, account: { name, id } });
+
 /** JSON with sorted keys, so argument order does not change a hash. */
 export function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, inner: unknown) =>

@@ -1,5 +1,5 @@
 import * as z from "zod/v4";
-import type { Clock } from "../../clock.ts";
+import { type Clock, inBothTimes } from "../../clock.ts";
 import { ToolError } from "../../errors.ts";
 import { type Json, type Params, refOf } from "../../meta.ts";
 import { pagingOf, pick, queryHash, readCursor } from "../../paging.ts";
@@ -69,7 +69,10 @@ const outside = (message: string) => new ToolError("OUTSIDE_ACCOUNT_OR_INVALID_T
 const isOwn = (row: Json, session: Session) =>
   String(row["id"]).startsWith(`${session.pageId}_`) && refOf(row["from"]) === session.pageId;
 
-const postOf = (row: Json): Json => pick(row, `${POST},attachments`);
+function postOf(row: Json, { timeZone }: Session): Json {
+  const time = Number(row["scheduled_publish_time"]);
+  return { ...pick(row, `${POST},attachments`), ...(row["is_published"] === false && time > 0 ? { schedule: inBothTimes(time * 1000, timeZone) } : {}) };
+}
 export const commentOf = (row: Json): Json => pick(row, `${COMMENT},parent,attachment`);
 
 /** Reads one post that the Page published or scheduled itself. */
@@ -79,7 +82,7 @@ export async function readPost(session: Session, id: string): Promise<Json> {
   const row = await graph("GET", id, { fields: POST_FIELDS }, session);
   if (row["id"] !== id) throw facebook.invalid("a different post");
   if (!isOwn(row, session)) throw outside("That post was not made by this Page.");
-  return postOf(row);
+  return postOf(row, session);
 }
 
 export async function getPage(session: Session): Promise<Json> {
@@ -137,12 +140,12 @@ export function getPosts(session: Session, args: Args<"get_posts">): Promise<Jso
   requireScopes(session);
   const search = args.search && normalized(args.search);
   return readPage(session, `${session.pageId}/published_posts`, { fields: POST_FIELDS }, args, (row) =>
-    isOwn(row, session) && (!search || normalized(String(row["message"] ?? "")).includes(search)) ? postOf(row) : undefined);
+    isOwn(row, session) && (!search || normalized(String(row["message"] ?? "")).includes(search)) ? postOf(row, session) : undefined);
 }
 
 export function getScheduledPosts(session: Session, args: Args<"get_scheduled_posts">): Promise<Json> {
   requireScopes(session);
-  return readPage(session, `${session.pageId}/scheduled_posts`, { fields: POST_FIELDS }, args, (row) => (isOwn(row, session) ? postOf(row) : undefined));
+  return readPage(session, `${session.pageId}/scheduled_posts`, { fields: POST_FIELDS }, args, (row) => (isOwn(row, session) ? postOf(row, session) : undefined));
 }
 
 export async function getComments(session: Session, args: Args<"get_comments">): Promise<Json> {

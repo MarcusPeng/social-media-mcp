@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { computerTimeZone, isTimeZone } from "./clock.ts";
 import { badConfig, ToolError } from "./errors.ts";
 import { isPlain, notPlain } from "./fields.ts";
 import { FACEBOOK_KEYS, type FacebookConfig, readFacebookConfig } from "./platforms/facebook/config.ts";
@@ -128,7 +129,10 @@ function build(values: Values, dataDir: string, ignored: string[]): Config {
     return undefined;
   };
   const threads = read("Threads", "THREADS_", readThreadsConfig);
-  const facebook = read("Facebook", "FACEBOOK_", readFacebookConfig);
+  // The only time zone a profile can set today. It counts for all its platforms.
+  const zone = value("THREADS_TIME_ZONE");
+  const timeZone = zone && isTimeZone(zone) ? zone : computerTimeZone();
+  const facebook = read("Facebook", "FACEBOOK_", (get, name, dir) => readFacebookConfig(get, name, dir, timeZone));
   if (!threads && !facebook) {
     if (off.length) throw noPlatformLeft(off, ignored);
     throw badConfig(`No platform is filled in. Fill in all required fields of at least one platform. Available: Threads, Facebook.${ignoredNote(ignored)}`);

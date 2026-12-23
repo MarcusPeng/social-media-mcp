@@ -7,7 +7,7 @@ import { checkPart, id, mediaParams, optionParams, type Part, part, quotingPart 
 import { readOwnItem } from "./read.ts";
 import { requireScopes, type Session } from "./session.ts";
 import type { PartState, Receipt, Store } from "../../store.ts";
-import { canonical, checkReadable, control, normalized, sha256 } from "../../write.ts";
+import { accountFields, canonical, checkReadable, control, normalized, sha256 } from "../../write.ts";
 
 const partsOf = <S extends z.ZodType>(item: S) => z.array(item).min(1).max(12).describe("Posted in order. Each later part replies to the one before it.");
 
@@ -78,6 +78,9 @@ export async function publish(context: Context, open: () => Promise<Session>, op
     return {
       locked: true, preview_id: planned.previewId, username: session.username, scope: planned.scope, executed: false,
       ...(quoted.length ? { quoted_posts: quoted } : {}),
+      ...accountFields("Threads", session.username, session.userId),
+      ...(args.post_id ? { in_reply_to: await replyTargets(session, args.post_id, args.reply_id) } : {}),
+      content: args.parts.map(readable),
     };
   }
   if (args.preview_id !== planned.previewId) {
@@ -94,6 +97,26 @@ export async function publish(context: Context, open: () => Promise<Session>, op
   await verifyGeoGating(session, args.parts);
   // Held for the whole operation. An unfinished receipt seen under this lock was left by a crash.
   return context.store.withLock("publish", PUBLISH_LOCK_WAIT, () => execute(context, session, operation, args, planned));
+}
+
+/** One part as a person would check it. Whatever has no field of its own is listed, so that nothing stays unseen. */
+function readable({ text, link_attachment, media = [], ...others }: Part, index: number): Json {
+  const links = [link_attachment, others.text_attachment?.link_attachment_url].filter((link) => link !== undefined);
+  return { part: index + 1, text: text ?? "", links, media, ...(Object.keys(others).length ? { other_settings: others } : {}) };
+}
+
+/** What a reply would answer. Only for the preview, so a problem is shown here and stops nothing. Execute checks the target itself. */
+async function replyTargets(session: Session, postId: string, replyId: string | undefined): Promise<Json> {
+  const show = async (target: string, field: string, isRight: (row: Json) => boolean): Promise<Json> => {
+    const row = await graph("GET", target, { fields: `id,username,text,permalink,${field}` }, session.token).catch(() => undefined);
+    if (!row || row["id"] !== target || !isRight(row)) return { id: target, note: "This target could not be read or confirmed." };
+    return { id: target, username: row["username"], text: row["text"], permalink: row["permalink"] };
+  };
+  const [post, reply] = await Promise.all([
+    show(postId, "owner", (row) => refOf(row["owner"]) === session.userId),
+    replyId ? show(replyId, "root_post", (row) => refOf(row["root_post"]) === postId) : undefined,
+  ]);
+  return { post, ...(reply ? { reply } : {}) };
 }
 
 /** The root must be a main post of this account, and the reply must be under it. */

@@ -6,7 +6,7 @@ import { type Context, verifyQuota } from "./publish.ts";
 import { findInList, readOwnItem } from "./read.ts";
 import { requireScopes, type Session } from "./session.ts";
 import type { Receipt } from "../../store.ts";
-import { canonical, control, sha256 } from "../../write.ts";
+import { accountFields, canonical, control, sha256 } from "../../write.ts";
 
 export const deleteSchema = z.strictObject({ post_id: id.describe("A post or reply of this account"), ...control });
 
@@ -41,6 +41,8 @@ export async function deletePost(context: Context, open: () => Promise<Session>,
     username: session.username,
     scope: canonical({ profile: config.profile, ...request, operation: "threads_delete_post" }),
     executed: false,
+    ...accountFields("Threads", session.username, session.userId),
+    target_id: postId,
   };
   try {
     const { media_type, is_reply, text, timestamp, permalink } = await readOwnItem(session, postId, "deleted");

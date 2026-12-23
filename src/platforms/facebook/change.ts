@@ -2,7 +2,7 @@ import * as z from "zod/v4";
 import { ApiError, causeOf, ToolError } from "../../errors.ts";
 import { type Json, refOf } from "../../meta.ts";
 import type { PartState, Receipt } from "../../store.ts";
-import { canonical, checkReadable, control, sha256 } from "../../write.ts";
+import { accountFields, canonical, checkReadable, control, sha256 } from "../../write.ts";
 import { graph, isUnreadable, type Method } from "./api.ts";
 import { checkText, type Context } from "./publish.ts";
 import { commentId, findInList, postId, readComment, readPost } from "./read.ts";
@@ -35,6 +35,8 @@ interface Change {
   targetId: string;
   scopes: string[];
   deletes: boolean;
+  /** What a preview shows of the request itself. */
+  asked?: Json;
   /**
    * Reads the target and refuses what cannot be changed. `version` is what the preview is bound to, so a preview
    * stops working when someone changes the target. `done` means it is already as wanted.
@@ -53,6 +55,7 @@ export function editPost(context: Context, open: () => Promise<Session>, args: z
   return change(context, open, { mode, preview_id }, {
     operation: "edit_post",
     content,
+    asked: { content: { text: args.text } },
     targetId: args.post_id,
     scopes: ["pages_manage_posts"],
     deletes: false,
@@ -100,6 +103,7 @@ export function manageComment(context: Context, open: () => Promise<Session>, ar
   return change(context, open, { mode, preview_id }, {
     operation: "manage_comment",
     content,
+    asked: { action },
     targetId: args.comment_id,
     scopes: ["pages_manage_engagement", "pages_read_user_content"],
     deletes: action === "delete",
@@ -150,7 +154,7 @@ async function change(
   if (given.preview_id !== undefined) throw invalid("preview_id goes with mode=execute.");
   const session = await open();
   requireScopes(session, ...item.scopes);
-  const preview = { locked: true, page_name: session.name, scope, executed: false };
+  const preview = { locked: true, page_name: session.name, scope, executed: false, ...accountFields("Facebook", session.name, session.pageId), target_id: targetId, ...item.asked };
   try {
     const { shown, version } = await item.read(session);
     return { ...preview, preview_id: idFor(version), ...shown };

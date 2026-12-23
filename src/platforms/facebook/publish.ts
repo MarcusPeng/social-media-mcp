@@ -1,9 +1,9 @@
 import * as z from "zod/v4";
-import type { Clock } from "../../clock.ts";
+import { type Clock, inBothTimes } from "../../clock.ts";
 import { ApiError, causeOf, ToolError } from "../../errors.ts";
 import { isObject, type Json, type Params, refOf } from "../../meta.ts";
 import type { Receipt, SentPost, Store } from "../../store.ts";
-import { canonical, checkLink, checkMedia, checkReadable, control, normalized, sha256 } from "../../write.ts";
+import { accountFields, canonical, checkLink, checkMedia, checkReadable, control, normalized, sha256 } from "../../write.ts";
 import { facebook, graph } from "./api.ts";
 import type { FacebookConfig } from "./config.ts";
 import { COMMENT_FIELDS, commentId, POST_FIELDS, postId, readComment, readList, readPost } from "./read.ts";
@@ -44,6 +44,8 @@ const DUPLICATE_WINDOW = 30 * 24 * 60 * MINUTE;
 const PUBLISH_LOCK_WAIT = 10_000;
 const UPLOAD_TIMEOUT = 120_000;
 
+const VISIBILITY = "If the Meta app is in development mode, only people with a role in the app will see this. The server cannot see which mode the app is in.";
+
 const invalid = (message: string) => new ToolError("INVALID_ARGUMENTS", message);
 
 /** Something new on the Page, sent in one request that must not be repeated on a guess. */
@@ -54,6 +56,8 @@ interface Creation {
   /** What counts as the same content, whatever the other arguments are. */
   same: Json;
   scopes: string[];
+  /** What a preview shows of the request itself. */
+  asked: () => Json;
   /** Checks that apply only when something is about to be sent, and what the preview shows about the target. */
   check(session: Session): Promise<Json>;
   /** Calls `begin` right before the one request that makes the content appear. Returns the new ID. */
@@ -75,12 +79,16 @@ export function publishPost(context: Context, open: () => Promise<Session>, args
   if (link && media.length) throw invalid("Facebook shows either a link preview or photos. Put the link in the text instead.");
   for (const { url } of media) checkMedia(url);
 
+  const { timeZone } = context.config;
   return create(context, open, { mode, previewId }, {
     operation: "publish_post",
     content,
     text,
     same: { text: normalized(text), link, media: media.map(({ url }) => url) },
     scopes: ["pages_manage_posts"],
+    asked: () => ({
+      content: { text, links: link ? [link] : [], media }, ...(time === undefined ? {} : { schedule: inBothTimes(time * 1000, timeZone) }),
+    }),
     async check() {
       if (time === undefined) return {};
       const ahead = time * 1000 - context.clock.now();
@@ -121,6 +129,7 @@ export function replyToComment(context: Context, open: () => Promise<Session>, a
     text,
     same: { post_id: target, comment_id: under, text: normalized(text) },
     scopes: ["pages_manage_engagement", "pages_read_user_content"],
+    asked: () => ({ in_reply_to: { post_id: target, comment_id: under }, content: { text, links: [], media: [] } }),
     async check(session) {
       const { id, message, permalink_url, is_published } = await readPost(session, target);
       if (is_published === false) throw invalid("This post is not published yet, so it cannot be commented on.");
@@ -156,10 +165,12 @@ async function create(
     const session = await open();
     const preview = { locked: true, preview_id: previewId, page_name: session.name, scope, executed: false };
     const last = store.latestReceipt(fingerprint);
+    const review = () => ({ ...accountFields("Facebook", session.name, session.pageId), ...creation.asked(), visibility_note: VISIBILITY });
     if (last?.previewId === previewId && isOpen(last)) {
-      return { ...preview, next_step: "An earlier call with these arguments was not confirmed. Execute to find out what became of it. It will not post twice." };
+      return { ...preview, ...review(), next_step: "An earlier call with these arguments was not confirmed. Execute to find out what became of it. It will not post twice." };
     }
-    return { ...preview, ...await creation.check(session) };
+    const target = await creation.check(session);
+    return { ...preview, ...target, ...review() };
   }
   if (given.previewId !== previewId) {
     throw new ToolError(
@@ -176,7 +187,7 @@ async function create(
 const isOpen = ({ outcome }: Receipt) => outcome === "uncertain" || outcome === "in_progress";
 
 async function execute(context: Context, session: Session, creation: Creation, previewId: string, fingerprint: string): Promise<Json> {
-  const { store, clock } = context;
+  const { store, clock, config } = context;
   const { operation } = creation;
   const save = (receipt: Receipt) => {
     receipt.updatedAt = clock.now();
@@ -185,7 +196,9 @@ async function execute(context: Context, session: Session, creation: Creation, p
   const published = ({ parts }: Receipt): Json => ({
     completed: true,
     confirmed_ids: [parts[0]!.postId!],
-    ...(parts[0]!.sent?.scheduledFor ? { scheduled_for: new Date(parts[0]!.sent.scheduledFor * 1000).toISOString() } : {}),
+    ...(parts[0]!.sent?.scheduledFor ? {
+      scheduled_for: new Date(parts[0]!.sent.scheduledFor * 1000).toISOString(), schedule: inBothTimes(parts[0]!.sent.scheduledFor * 1000, config.timeZone),
+    } : {}),
   });
   const uncertain = (cause: Json, similar: string[] = []): Json => ({
     completed: false,

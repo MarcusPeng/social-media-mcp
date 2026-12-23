@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isTimeZone } from "../../clock.ts";
 import { checkFields, isPlain, refuse } from "../../fields.ts";
 
 export interface ThreadsConfig {
@@ -28,11 +29,7 @@ export function readThreadsConfig(value: (key: string) => string, profile: strin
     problems.push("THREADS_DAILY_REPLY_LIMIT must be a whole number from 1 to 9999, or empty.");
   }
   const timeZone = value("THREADS_TIME_ZONE") || "UTC";
-  try {
-    new Intl.DateTimeFormat("en-CA", { timeZone });
-  } catch {
-    if (isPlain(timeZone)) problems.push("THREADS_TIME_ZONE must be an IANA name such as Europe/Paris.");
-  }
+  if (isPlain(timeZone) && !isTimeZone(timeZone)) problems.push("THREADS_TIME_ZONE must be an IANA name such as Europe/Paris.");
   refuse(problems);
   return {
     profile,

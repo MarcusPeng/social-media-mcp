@@ -14,6 +14,8 @@ test("nothing is sent without execute and the matching preview", async (t) => {
   const { body } = await app.call("facebook_publish_post", { text: "Hello" });
   assert.deepEqual({ ...body, preview_id: "", scope: "" }, {
     profile: "bakery", locked: true, preview_id: "", page_name: PAGE.name, scope: "", executed: false,
+    platform: "Facebook", account: { name: PAGE.name, id: PAGE.id }, content: { text: "Hello", links: [], media: [] },
+    visibility_note: "If the Meta app is in development mode, only people with a role in the app will see this. The server cannot see which mode the app is in.",
   });
   assert.deepEqual(JSON.parse(body["scope"]), { profile: "bakery", page_id: PAGE.id, operation: "facebook_publish_post", arguments: { text: "Hello" } });
   for (const args of [

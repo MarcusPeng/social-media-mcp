@@ -9,6 +9,8 @@ export interface Session extends Auth {
   pageId: string;
   appId: string;
   name: string;
+  /** For showing scheduled times. */
+  timeZone: string;
   scopes: string[];
   /** Undefined for a token without an end date. */
   expiresAt: number | undefined;
@@ -59,7 +61,7 @@ export class Sessions {
     }
     const warning = expiresAt === undefined ? undefined
       : `This Page access token ends on ${new Date(expiresAt).toISOString()} and cannot be renewed here. A Page token made from a long-lived user token has no end date.`;
-    return { ...this.page, pageId: this.config.pageId, appId: this.config.appId, ...this.identity, warning };
+    return { ...this.page, pageId: this.config.pageId, appId: this.config.appId, timeZone: this.config.timeZone, ...this.identity, warning };
   }
 
   /** With a Page access token, /me is the Page itself. */

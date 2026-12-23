@@ -6,7 +6,7 @@ import type { Context } from "./publish.ts";
 import { findInList, readOwnItem, readPost, REPLIES } from "./read.ts";
 import { requireScopes, type Session } from "./session.ts";
 import type { Receipt } from "../../store.ts";
-import { canonical, control, sha256 } from "../../write.ts";
+import { accountFields, canonical, control, sha256 } from "../../write.ts";
 
 const ACTIONS = {
   hide: { wanted: ["HIDDEN"], effect: "Hides this reply and everything under it. It can be undone with unhide." },
@@ -55,7 +55,7 @@ export async function manageReply(context: Context, open: () => Promise<Session>
 
   if (givenId !== undefined) throw new ToolError("INVALID_ARGUMENTS", "preview_id goes with mode=execute.");
   const session = await open();
-  const { row, status } = await locate(session, args);
+  const { row, status, post } = await locate(session, args);
   const { username, text, media_type, timestamp, permalink } = row;
   return {
     locked: true,
@@ -66,6 +66,10 @@ export async function manageReply(context: Context, open: () => Promise<Session>
     reply: { id: args.reply_id, username, media_type, text, timestamp, permalink },
     current_status: status,
     effect: ACTIONS[args.action].wanted.includes(status) ? "None. The reply already has this status." : ACTIONS[args.action].effect,
+    ...accountFields("Threads", session.username, session.userId),
+    action: args.action,
+    target_id: args.reply_id,
+    post: { id: args.post_id, text: post["text"], permalink: post["permalink"] },
   };
 }
 
@@ -77,18 +81,18 @@ const result = (receipt: Receipt, already: boolean) => ({
 });
 
 /** Finds the reply through the lists of the account's own post, because others' replies may not be readable directly. */
-async function locate(session: Session, { post_id: postId, reply_id: replyId, action }: Args): Promise<{ row: Json; status: string }> {
+async function locate(session: Session, { post_id: postId, reply_id: replyId, action }: Args): Promise<{ row: Json; status: string; post: Json }> {
   requireScopes(session, "threads_read_replies", "threads_manage_replies");
   const post = await readOwnItem(session, postId, "managed");
   if (post["is_reply"] === true) throw new ToolError("INVALID_ARGUMENTS", "post_id must be a main post, not a reply.");
 
   if (action === "approve" || action === "ignore") {
     const pending = await findInList(session, `${postId}/pending_replies`, { fields: `${REPLIES},reply_approval_status` }, replyId);
-    if (pending) return { row: pending, status: String(pending["reply_approval_status"] ?? "pending") };
+    if (pending) return { row: pending, status: String(pending["reply_approval_status"] ?? "pending"), post };
     const visible = await findInList(session, `${postId}/conversation`, { fields: REPLIES }, replyId);
     if (!visible) throw outside();
     if (action === "ignore") throw new ToolError("INVALID_ARGUMENTS", "This reply is already public. Only pending replies can be ignored.");
-    return { row: visible, status: "approved" };
+    return { row: visible, status: "approved", post };
   }
 
   let row = await findInList(session, `${postId}/replies`, { fields: REPLIES }, replyId);
@@ -106,7 +110,7 @@ async function locate(session: Session, { post_id: postId, reply_id: replyId, ac
   if (row["is_reply_owned_by_me"] === true) {
     throw new ToolError("INVALID_ARGUMENTS", "Threads does not let an account hide its own replies. threads_delete_post can delete them.");
   }
-  return { row, status: String(row["hide_status"] ?? "unknown") };
+  return { row, status: String(row["hide_status"] ?? "unknown"), post };
 }
 
 const outside = () => new ToolError("OUTSIDE_ACCOUNT_OR_INVALID_TARGET", "No such reply was found under this post.");
