@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
-import { graph, idOf, type Json } from "./api.ts";
-import { ApiError, causeOf, isMissing, ToolError } from "../../errors.ts";
+import { graph, idOf, isMissing, type Json } from "./api.ts";
+import { ApiError, causeOf, ToolError } from "../../errors.ts";
 import { id } from "./post.ts";
 import { canonical, type Context, control, verifyQuota } from "./publish.ts";
 import { findInList, readOwnItem } from "./read.ts";
@@ -38,7 +38,7 @@ export async function deletePost(context: Context, open: () => Promise<Session>,
     locked: true,
     preview_id: previewId,
     username: session.username,
-    scope: canonical({ account: config.account, ...request }),
+    scope: canonical({ account: config.account, ...request, operation: "threads_delete_post" }),
     executed: false,
   };
   try {

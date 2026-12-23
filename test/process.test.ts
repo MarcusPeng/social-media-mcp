@@ -23,7 +23,7 @@ async function setup(t: TestContext) {
     server.close();
   });
   const env: Record<string, string> = { FAKE_THREADS_PORT: String(port) };
-  for (const [key, value] of Object.entries(process.env)) if (value !== undefined && !key.startsWith("THREADS_")) env[key] = value;
+  for (const [key, value] of Object.entries(process.env)) if (value !== undefined && !/^(SOCIAL|THREADS)_/.test(key)) env[key] = value;
   return { fake, env, dir: tempDir() };
 }
 
@@ -47,7 +47,7 @@ async function connect(t: TestContext, envFile: string, env: Record<string, stri
     return JSON.parse((result.content as { text: string }[])[0]!.text) as Record<string, any>;
   };
   const write = async (args: Record<string, unknown>) =>
-    call("publish_post", { ...args, mode: "execute", preview_id: (await call("publish_post", args))["preview_id"] });
+    call("threads_publish_post", { ...args, mode: "execute", preview_id: (await call("threads_publish_post", args))["preview_id"] });
   return { client, transport, call, write, log: () => log };
 }
 
@@ -55,7 +55,7 @@ test("without an env file the server refuses to start", async (t) => {
   const { fake, env, dir } = await setup(t);
   const envFile = writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN);
   for (const args of [[], ["check"], ["--env"], ["--env", envFile, "--env-from-process"], ["other", "--env", envFile], ["--unknown"]]) {
-    const { code, output } = await run(args, { ...env, THREADS_ACCOUNT: "alice" });
+    const { code, output } = await run(args, { ...env, SOCIAL_ACCOUNT: "alice" });
     assert.notEqual(code, 0, args.join(" "));
     assert.match(output, /--env <file>/);
   }
@@ -75,7 +75,7 @@ test("container mode reads the process environment and needs a data folder", asy
   const { fake, env, dir } = await setup(t);
   fake.addToken(ALICE_TOKEN, ALICE);
   const settings = {
-    ...env, THREADS_ACCOUNT: "alice", THREADS_USER_ID: ALICE.id, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret, THREADS_ACCESS_TOKEN: ALICE_TOKEN,
+    ...env, SOCIAL_ACCOUNT: "alice", THREADS_USER_ID: ALICE.id, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret, THREADS_ACCESS_TOKEN: ALICE_TOKEN,
   };
   assert.match((await run(["--env-from-process", "check"], settings)).output, /needs --data/);
   const { code, output } = await run(["--env-from-process", "--data", path.join(dir, "volume"), "check"], settings);
@@ -113,8 +113,8 @@ test("two real servers over stdio serve two accounts", async (t) => {
   const alice = await connect(t, writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN), env);
   const bob = await connect(t, writeEnv(dir, "bob", BOB.id, BOB_TOKEN), env);
   assert.equal((await alice.client.listTools()).tools.length, 13);
-  assert.equal(alice.client.getServerVersion()?.name, "threads-alice");
-  assert.equal(bob.client.getServerVersion()?.name, "threads-bob");
+  assert.equal(alice.client.getServerVersion()?.name, "social-alice");
+  assert.equal(bob.client.getServerVersion()?.name, "social-bob");
   const [a, b] = await Promise.all([alice.write({ parts: [{ text: "Hi" }] }), bob.write({ parts: [{ text: "Hi" }] })]);
   assert.equal(fake.posts.get(a["confirmed_ids"][0])!.user, ALICE);
   assert.equal(fake.posts.get(b["confirmed_ids"][0])!.user, BOB);
@@ -135,7 +135,7 @@ test("a client that uses the 2025 handshake is served too", async (t) => {
   send({ id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "old", version: "1" } } });
   assert.equal((await lines(1)).result.protocolVersion, "2025-06-18");
   send({ method: "notifications/initialized" });
-  send({ id: 2, method: "tools/call", params: { name: "get_profile", arguments: {} } });
+  send({ id: 2, method: "tools/call", params: { name: "threads_get_profile", arguments: {} } });
   assert.match((await lines(2)).result.content[0].text, /alice\.example/);
   child.stdin.end();
   assert.equal((await once(child, "close"))[0], 0);
@@ -150,7 +150,7 @@ test("two processes sharing one account publish once and renew once", async (t) 
     return undefined;
   };
   const both = [await connect(t, envFile, env), await connect(t, envFile, env)];
-  const profiles = await Promise.all(both.map((app) => app.call("get_profile")));
+  const profiles = await Promise.all(both.map((app) => app.call("threads_get_profile")));
   assert.deepEqual(profiles.map((body) => body["token_warning"]), [undefined, undefined]);
   assert.equal(fake.count("GET", "refresh_access_token"), 1);
   const results = await Promise.all(both.map((app) => app.write({ parts: [{ text: "Only once" }] })));
@@ -194,12 +194,12 @@ test("after a process is killed while deleting, another one finds that the post 
   const { id: post_id } = fake.addPost(ALICE, "Short-lived");
   const envFile = writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN);
   const first = await connect(t, envFile, env);
-  const { preview_id } = await first.call("delete_post", { post_id });
+  const { preview_id } = await first.call("threads_delete_post", { post_id });
   const killed = killAt(fake, `v1.0/${post_id}`, first.transport, "DELETE");
-  first.call("delete_post", { post_id, mode: "execute", preview_id }).catch(() => undefined);
+  first.call("threads_delete_post", { post_id, mode: "execute", preview_id }).catch(() => undefined);
   await killed;
   const second = await connect(t, envFile, env);
-  const body = await second.call("delete_post", { post_id, mode: "execute", preview_id });
+  const body = await second.call("threads_delete_post", { post_id, mode: "execute", preview_id });
   assert.equal(body["completed"], true, JSON.stringify(body));
   assert.equal(body["already_deleted"], true);
   assert.equal(fake.count("DELETE", `v1.0/${post_id}`), 1);
@@ -211,10 +211,10 @@ test("after a process is killed while renewing, the renewal is not repeated", as
   const envFile = writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN);
   const first = await connect(t, envFile, env);
   const killed = killAt(fake, "refresh_access_token", first.transport);
-  first.call("get_profile").catch(() => undefined);
+  first.call("threads_get_profile").catch(() => undefined);
   await killed;
   const second = await connect(t, envFile, env);
-  const body = await second.call("get_profile");
+  const body = await second.call("threads_get_profile");
   assert.equal(body["username"], "alice.example");
   assert.match(body["token_warning"], /unknown/);
   assert.equal(fake.count("GET", "refresh_access_token"), 1);

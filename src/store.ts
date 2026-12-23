@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync, openSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { assertPrivate, type Config } from "./config.ts";
+import { assertPrivate } from "./config.ts";
 import { ToolError } from "./errors.ts";
 
 export interface Credential {
@@ -56,12 +56,12 @@ function createPrivate(file: string): void {
   }
 }
 
-/** Durable per-account state. SQLite provides the atomic writes and the cross-process locks. */
+/** Durable state of one persona on one platform. SQLite provides the atomic writes and the cross-process locks. */
 export class Store {
   private readonly dir: string;
   private readonly db: DatabaseSync;
 
-  constructor(config: Config) {
+  constructor(config: { stateDir: string; userId: string }) {
     this.dir = config.stateDir;
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     assertPrivate(this.dir);
@@ -85,7 +85,7 @@ export class Store {
       this.close();
       throw new ToolError(
         "STATE_BELONGS_TO_ANOTHER_ACCOUNT",
-        `${this.dir} was created for a different THREADS_USER_ID. Use another THREADS_ACCOUNT or data folder.`,
+        `${this.dir} was created for a different user ID. Use another SOCIAL_ACCOUNT or data folder.`,
       );
     }
   }

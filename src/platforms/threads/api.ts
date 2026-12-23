@@ -5,11 +5,6 @@ export type Params = Record<string, string | undefined>;
 
 type Method = "GET" | "POST" | "DELETE";
 
-export interface Clock {
-  now(): number;
-  sleep(ms: number): Promise<void>;
-}
-
 const HOST = "https://graph.threads.com";
 const TIMEOUT_MS = 30_000;
 const MAX_BODY = 4 * 1024 * 1024;
@@ -117,3 +112,9 @@ export async function request(method: Method, path: string, params: Params, bear
 
 export const graph = (method: Method, path: string, params: Params, bearer: string) =>
   request(method, `v1.0/${path}`, params, bearer);
+
+/** Meta uses the same answer for "does not exist" and "no permission", so this alone proves neither. */
+export const isMissing = (error: unknown): boolean => {
+  const meta = error instanceof ApiError ? (error.details["meta"] as Record<string, unknown> | undefined) : undefined;
+  return meta?.["code"] === 100 && meta["subcode"] === 33;
+};

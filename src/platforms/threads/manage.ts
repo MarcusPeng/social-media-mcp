@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
-import { graph, type Json, refOf } from "./api.ts";
-import { ApiError, causeOf, isMissing, ToolError } from "../../errors.ts";
+import { graph, isMissing, type Json, refOf } from "./api.ts";
+import { ApiError, causeOf, ToolError } from "../../errors.ts";
 import { id } from "./post.ts";
 import { canonical, type Context, control } from "./publish.ts";
 import { findInList, readOwnItem, readPost, REPLIES } from "./read.ts";
@@ -60,7 +60,7 @@ export async function manageReply(context: Context, open: () => Promise<Session>
     locked: true,
     preview_id: currentId(),
     username: session.username,
-    scope: canonical({ account: config.account, ...request }),
+    scope: canonical({ account: config.account, ...request, operation: "threads_manage_reply" }),
     executed: false,
     reply: { id: args.reply_id, username, media_type, text, timestamp, permalink },
     current_status: status,
@@ -103,7 +103,7 @@ async function locate(session: Session, { post_id: postId, reply_id: replyId, ac
     }
   }
   if (row["is_reply_owned_by_me"] === true) {
-    throw new ToolError("INVALID_ARGUMENTS", "Threads does not let an account hide its own replies. delete_post can delete them.");
+    throw new ToolError("INVALID_ARGUMENTS", "Threads does not let an account hide its own replies. threads_delete_post can delete them.");
   }
   return { row, status: String(row["hide_status"] ?? "unknown") };
 }

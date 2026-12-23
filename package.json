@@ -1,12 +1,12 @@
 {
-  "name": "threads-mcp",
+  "name": "social-media-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "MCP server for the Threads API. One process serves exactly one account.",
+  "description": "Unofficial MCP server for social media, today Threads. One process acts as exactly one persona.",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=24.12" },
-  "bin": { "threads-mcp": "dist/main.js" },
+  "bin": { "social-media-mcp": "dist/main.js" },
   "files": ["dist"],
   "scripts": {
     "typecheck": "tsc --noEmit",

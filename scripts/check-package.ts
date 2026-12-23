@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const copy = mkdtempSync(path.join(tmpdir(), "threads-mcp-package-"));
-const planted = [".env", ".env.alice", "data/alice/state.db", "src/.env.alice", "src/data/alice/state.db"];
+const copy = mkdtempSync(path.join(tmpdir(), "social-media-mcp-package-"));
+const planted = [".env", ".env.alice", "data/alice/threads/state.db", "src/.env.alice", "src/data/alice/state.db"];
 
 function files(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })

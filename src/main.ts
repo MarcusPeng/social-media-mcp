@@ -1,27 +1,21 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import type { Clock } from "./platforms/threads/api.ts";
+import { systemClock } from "./clock.ts";
 import { loadFromFile, loadFromProcess } from "./config.ts";
 import { Secrets, ToolError } from "./errors.ts";
+import { checkThreads, openThreads } from "./platforms/threads/tools.ts";
 import { createServer } from "./server.ts";
-import { Sessions } from "./platforms/threads/session.ts";
-import { Store } from "./store.ts";
 
-const USAGE = `Usage: threads-mcp [check | renew] --env <file> [--data <folder>]
+const USAGE = `Usage: social-media-mcp [check | renew] --env <file> [--data <folder>]
 
-  (no command)        serve this one account over stdio
-  check               show account, token expiry and permissions
-  renew               renew the token if it is due
-  --env <file>        the env file of the account (required, there is no default)
+  (no command)        serve this one persona over stdio
+  check               show each platform's account, token expiry and permissions
+  renew               renew the tokens that are due
+  --env <file>        the env file of the persona (required, there is no default)
   --data <folder>     where state is kept (default: data/ next to the env file)
   --env-from-process  for containers only: take the settings from the process
                       environment instead of a file. Needs --data.`;
-
-const clock: Clock = { now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) };
-const NEEDED = [
-  "threads_basic", "threads_content_publish", "threads_manage_insights", "threads_manage_replies", "threads_read_replies",
-];
 
 async function main(secrets: Secrets): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -40,40 +34,27 @@ async function main(secrets: Secrets): Promise<number> {
   const command = positionals[0] ?? "serve";
   const fromProcess = values["env-from-process"] ?? false;
   if (positionals.length > 1 || !["serve", "check", "renew"].includes(command) || fromProcess === (values.env !== undefined)) {
-    console.error(`An env file is required, for example --env .env.example-account\n\n${USAGE}`);
+    console.error(`An env file is required, for example --env .env.alice\n\n${USAGE}`);
     return 64;
   }
   const config = fromProcess ? loadFromProcess(values.data) : loadFromFile(values.env!, values.data);
-  secrets.add(config.appSecret);
-  secrets.add(config.envToken);
-  const store = new Store(config);
-  const sessions = new Sessions(config, store, secrets, clock);
+  const { account } = config;
+  const threads = config.threads && openThreads(config.threads, secrets, systemClock);
 
   if (command === "serve") {
-    serveStdio(() => createServer({ config, store, secrets, sessions, clock }), {
-      onerror: (error) => console.error(secrets.redact(`threads-mcp: ${error.message}`)),
+    serveStdio(() => createServer({ account, secrets, threads }), {
+      onerror: (error) => console.error(secrets.redact(`social-media-mcp: ${error.message}`)),
     });
-    console.error(`threads-mcp: serving account "${config.account}" (user ID ${config.userId})`);
+    console.error(`social-media-mcp: serving "${account}"${threads ? ` on Threads (user ID ${threads.config.userId})` : ""}`);
     return 0;
   }
 
-  const session = await sessions.open({ renew: command === "renew" });
-  const { phase, renewAt } = sessions.status();
-  const missing = NEEDED.filter((scope) => !session.scopes.includes(scope));
-  const lines = [
-    `account      ${config.account}`,
-    `user         @${session.username} (${session.userId})`,
-    `expires      ${new Date(session.expiresAt).toISOString()}`,
-    `renewal      ${phase === "ready" ? `due ${new Date(renewAt).toISOString()}` : phase === "staged" ? "new token waiting for confirmation" : "PAUSED, last result unknown"}`,
-    `permissions  ${session.scopes.join(", ")}`,
-    ...(missing.length ? [`missing      ${missing.join(", ")}`] : []),
-    `optional     threads_delete ${session.scopes.includes("threads_delete") ? "granted" : "not granted"} (only for delete_post)`,
-    `state        ${config.stateDir}`,
-    ...(session.warning ? [`warning      ${session.warning}`] : []),
-  ];
-  console.log(secrets.redact(lines.join("\n")));
-  store.close();
-  return session.warning ? 1 : 0;
+  console.log(`account      ${account}`);
+  if (!threads) return 0;
+  const { lines, ok } = await checkThreads(threads, command === "renew");
+  console.log(secrets.redact(`\n${lines.join("\n")}`));
+  threads.store.close();
+  return ok ? 0 : 1;
 }
 
 const secrets = new Secrets();

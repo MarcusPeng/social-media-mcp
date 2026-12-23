@@ -35,9 +35,9 @@ jobs:
         with:
           node-version: 26
       - run: npm run check:package -- --docker
-      - run: docker build -t threads-mcp .
+      - run: docker build -t social-media-mcp .
       - name: Runs as a non-root user and starts only with settings
         run: |
-          test "$(docker run --rm --entrypoint id threads-mcp -u)" != 0
-          docker run --rm threads-mcp --help
-          ! docker run --rm threads-mcp check
+          test "$(docker run --rm --entrypoint id social-media-mcp -u)" != 0
+          docker run --rm social-media-mcp --help
+          ! docker run --rm social-media-mcp check

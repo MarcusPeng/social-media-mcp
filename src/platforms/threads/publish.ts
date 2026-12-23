@@ -1,7 +1,8 @@
 import * as z from "zod/v4";
-import { type Clock, graph, idOf, isObject, type Json, type Params, refOf, rowsOf } from "./api.ts";
-import type { Config } from "../../config.ts";
-import { ApiError, causeOf, isMissing, ToolError } from "../../errors.ts";
+import type { Clock } from "../../clock.ts";
+import { graph, idOf, isMissing, isObject, type Json, type Params, refOf, rowsOf } from "./api.ts";
+import type { ThreadsConfig } from "./config.ts";
+import { ApiError, causeOf, ToolError } from "../../errors.ts";
 import { checkPart, id, mediaParams, normalized, optionParams, type Part, part, quotingPart } from "./post.ts";
 import { readOwnItem } from "./read.ts";
 import { requireScopes, type Session, sha256 } from "./session.ts";
@@ -32,7 +33,7 @@ export interface WriteArgs {
   preview_id?: string | undefined;
 }
 export interface Context {
-  config: Config;
+  config: ThreadsConfig;
   store: Store;
   clock: Clock;
 }
@@ -57,12 +58,12 @@ export function canonical(value: unknown): string {
 }
 
 /** Checks the arguments and derives the two hashes: the exact request, and what counts as the same post. */
-export function plan(config: Config, operation: Operation, args: WriteArgs): Plan {
+export function plan(config: ThreadsConfig, operation: Operation, args: WriteArgs): Plan {
   const { mode: _mode, preview_id: _previewId, ...content } = args;
   for (const [index, item] of args.parts.entries()) {
     checkPart(item, { reply: index > 0 || operation === "reply_to_post", only: args.parts.length === 1 });
   }
-  const scope = canonical({ account: config.account, user_id: config.userId, operation, arguments: content });
+  const scope = canonical({ account: config.account, user_id: config.userId, operation: `threads_${operation}`, arguments: content });
   if (BIDI_CONTROL.test(scope)) {
     throw new ToolError("INVALID_ARGUMENTS", "The content contains invisible text-direction characters.");
   }

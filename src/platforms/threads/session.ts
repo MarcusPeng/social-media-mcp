@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { type Clock, graph, idOf, isObject, request } from "./api.ts";
-import type { Config } from "../../config.ts";
+import type { Clock } from "../../clock.ts";
+import { graph, idOf, isObject, request } from "./api.ts";
+import type { ThreadsConfig } from "./config.ts";
 import { ApiError, type Secrets, ToolError } from "../../errors.ts";
 import type { Credential, Store, TokenState } from "../../store.ts";
 
@@ -38,7 +39,7 @@ export const renewalDue = (token: Credential) =>
 
 /** Owns the access token of the one account this process serves. */
 export class Sessions {
-  private readonly config: Config;
+  private readonly config: ThreadsConfig;
   private readonly store: Store;
   private readonly secrets: Secrets;
   private readonly clock: Clock;
@@ -46,7 +47,7 @@ export class Sessions {
   private verified: { token: string; identity: Identity } | undefined;
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(config: Config, store: Store, secrets: Secrets, clock: Clock) {
+  constructor(config: ThreadsConfig, store: Store, secrets: Secrets, clock: Clock) {
     this.config = config;
     this.store = store;
     this.secrets = secrets;

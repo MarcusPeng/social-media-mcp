@@ -7,8 +7,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { loadFromFile } from "../../../src/config.ts";
 import { Secrets } from "../../../src/errors.ts";
 import { createServer } from "../../../src/server.ts";
-import { Sessions } from "../../../src/platforms/threads/session.ts";
-import { Store } from "../../../src/store.ts";
+import { openThreads } from "../../../src/platforms/threads/tools.ts";
 import { APP, type FakeThreads, type FakeUser } from "./fake-threads.ts";
 
 export const ALICE: FakeUser = { id: "30000000000000017", username: "alice.example" };
@@ -27,7 +26,7 @@ process.on("exit", () => {
 });
 
 export function tempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "threads-mcp-test-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "social-media-mcp-test-"));
   dirs.push(dir);
   return dir;
 }
@@ -35,7 +34,7 @@ export function tempDir(): string {
 export function writeEnv(dir: string, account: string, userId: string, token: string, extra: Record<string, string> = {}): string {
   const file = path.join(dir, `.env.${account}`);
   const values = {
-    THREADS_ACCOUNT: account, THREADS_USER_ID: userId, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret,
+    SOCIAL_ACCOUNT: account, THREADS_USER_ID: userId, THREADS_APP_ID: APP.id, THREADS_APP_SECRET: APP.secret,
     THREADS_ACCESS_TOKEN: token, ...extra,
   };
   writeFileSync(file, Object.entries(values).map(([key, value]) => `${key}=${value}\n`).join(""), { mode: 0o600 });
@@ -50,11 +49,11 @@ export interface Result {
 
 /** The server as main.ts builds it, in this process, with the fake clock and an MCP client. */
 export async function start(t: TestContext, fake: FakeThreads, envFile: string) {
-  const config = loadFromFile(envFile, undefined, {});
+  const { account, threads: config } = loadFromFile(envFile, undefined, {});
   const secrets = new Secrets();
-  const store = new Store(config);
-  const sessions = new Sessions(config, store, secrets, fake.clock);
-  const server = createServer({ config, store, secrets, sessions, clock: fake.clock });
+  const threads = openThreads(config!, secrets, fake.clock);
+  const { store } = threads;
+  const server = createServer({ account, secrets, threads });
   const [near, far] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "1" });
   await Promise.all([server.connect(far), client.connect(near)]);
@@ -81,5 +80,5 @@ export async function start(t: TestContext, fake: FakeThreads, envFile: string) 
     if (preview.isError) return preview;
     return call(name, { ...args, mode: "execute", preview_id: preview.body["preview_id"] });
   };
-  return { client, call, write, store, sessions, stop, config };
+  return { client, call, write, store, stop };
 }

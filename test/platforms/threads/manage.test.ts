@@ -12,14 +12,14 @@ async function setup(t: TestContext, scopes = ALL_SCOPES) {
   const post = fake.addPost(ALICE, "Mine");
   const reply = fake.addPost(BOB, "Their reply", post);
   const args = (action: string, reply_id = reply.id) => ({ post_id: post.id, reply_id, action });
-  return { fake, file, app, post, reply, args, manage: (action: string, id?: string) => app.write("manage_reply", args(action, id)) };
+  return { fake, file, app, post, reply, args, manage: (action: string, id?: string) => app.write("threads_manage_reply", args(action, id)) };
 }
 const isChange = ({ method }: Call) => method === "POST";
 const changes = (fake: FakeThreads) => fake.calls.filter(isChange).length;
 
 test("a preview shows the reply and changes nothing", async (t) => {
   const { fake, app, reply, args } = await setup(t);
-  const { body } = await app.call("manage_reply", args("hide"));
+  const { body } = await app.call("threads_manage_reply", args("hide"));
   assert.equal(body["executed"], false);
   assert.deepEqual([body["reply"].id, body["reply"].username, body["reply"].text], [reply.id, "bob.example", "Their reply"]);
   assert.equal(body["current_status"], "NOT_HUSHED");
@@ -40,8 +40,8 @@ test("hide, unhide and hide again work", async (t) => {
 
 test("a repeated call sends nothing, and an old preview cannot undo a newer change", async (t) => {
   const { fake, app, manage, reply, args } = await setup(t);
-  const { preview_id } = (await app.call("manage_reply", args("hide"))).body;
-  const hide = () => app.call("manage_reply", { ...args("hide"), mode: "execute", preview_id });
+  const { preview_id } = (await app.call("threads_manage_reply", args("hide"))).body;
+  const hide = () => app.call("threads_manage_reply", { ...args("hide"), mode: "execute", preview_id });
   await hide();
   assert.equal((await hide()).body["already_done"], true);
   await manage("unhide");
@@ -49,14 +49,14 @@ test("a repeated call sends nothing, and an old preview cannot undo a newer chan
   assert.equal(reply.hidden, "UNHUSHED");
   assert.equal(changes(fake), 2);
   for (const extra of [{ mode: "execute" }, { mode: "execute", preview_id: "0".repeat(64) }]) {
-    assert.equal((await app.call("manage_reply", { ...args("hide"), ...extra })).body["error"], "LOCKED_MATCHING_PREVIEW_REQUIRED");
+    assert.equal((await app.call("threads_manage_reply", { ...args("hide"), ...extra })).body["error"], "LOCKED_MATCHING_PREVIEW_REQUIRED");
   }
 });
 
 test("pending replies are listed by status, ignored and approved", async (t) => {
   const { fake, app, manage, post, reply } = await setup(t);
   const list = async (approval_status?: string) =>
-    (await app.call("get_replies", { post_id: post.id, scope: "pending_replies", ...(approval_status ? { approval_status } : {}) })).body["data"].map(({ id }: any) => id);
+    (await app.call("threads_get_replies", { post_id: post.id, scope: "pending_replies", ...(approval_status ? { approval_status } : {}) })).body["data"].map(({ id }: any) => id);
   assert.equal((await manage("ignore")).body["error"], "INVALID_ARGUMENTS"); // already public
   assert.equal((await manage("approve")).body["already_done"], true);
   reply.approval = "pending";
@@ -67,7 +67,7 @@ test("pending replies are listed by status, ignored and approved", async (t) => 
   assert.deepEqual(await list("ignored"), [reply.id, other.id]);
   assert.equal((await manage("approve")).body["already_done"], false);
   assert.equal(reply.approval, undefined);
-  assert.equal((await app.call("get_replies", { post_id: post.id, approval_status: "pending" })).body["error"], "INVALID_ARGUMENTS");
+  assert.equal((await app.call("threads_get_replies", { post_id: post.id, approval_status: "pending" })).body["error"], "INVALID_ARGUMENTS");
 });
 
 test("only replies under this account's own main posts are managed", async (t) => {
@@ -75,7 +75,7 @@ test("only replies under this account's own main posts are managed", async (t) =
   const theirs = fake.addPost(BOB, "Theirs");
   const elsewhere = fake.addPost(BOB, "Elsewhere", theirs);
   const nested = fake.addPost(BOB, "Nested", reply);
-  const refused = async (change: object, action = "hide") => (await app.call("manage_reply", { ...args(action), ...change })).body["error"];
+  const refused = async (change: object, action = "hide") => (await app.call("threads_manage_reply", { ...args(action), ...change })).body["error"];
   assert.equal(await refused({ post_id: theirs.id, reply_id: elsewhere.id }), "OUTSIDE_ACCOUNT_OR_INVALID_TARGET");
   for (const action of ["hide", "unhide", "approve", "ignore"]) {
     for (const reply_id of [elsewhere.id, post.id, "12345"]) assert.equal(await refused({ reply_id }, action), "OUTSIDE_ACCOUNT_OR_INVALID_TARGET");
@@ -85,7 +85,7 @@ test("only replies under this account's own main posts are managed", async (t) =
   // Threads refuses to hide own replies.
   for (const action of ["hide", "unhide"]) assert.equal(await refused({ reply_id: fake.addPost(ALICE, "Mine too", post).id }, action), "INVALID_ARGUMENTS");
   // Checked again before the request.
-  const { preview_id } = (await app.call("manage_reply", args("hide"))).body;
+  const { preview_id } = (await app.call("threads_manage_reply", args("hide"))).body;
   post.user = BOB;
   assert.equal(await refused({ mode: "execute", preview_id }), "OUTSIDE_ACCOUNT_OR_INVALID_TARGET");
   assert.equal(changes(fake), 0);
@@ -103,22 +103,22 @@ test("a refusal can be tried again, and a lost answer is settled by repeating th
     assert.equal((await manage("hide")).body["error"], "MANAGE_FAILED");
   }
   fake.before = () => undefined;
-  const { preview_id } = (await app.call("manage_reply", args("hide"))).body;
+  const { preview_id } = (await app.call("threads_manage_reply", args("hide"))).body;
   const execute = { ...args("hide"), mode: "execute", preview_id };
   fake.after = (call) => (isChange(call) ? "drop" : undefined);
-  assert.equal((await app.call("manage_reply", execute)).body["error"], "MANAGE_UNCERTAIN");
+  assert.equal((await app.call("threads_manage_reply", execute)).body["error"], "MANAGE_UNCERTAIN");
   assert.equal(changes(fake), 3); // never repeated on its own
   await app.stop();
   const restarted = await start(t, fake, file);
-  const { body } = await restarted.call("manage_reply", execute);
+  const { body } = await restarted.call("threads_manage_reply", execute);
   assert.deepEqual([body["completed"], body["already_done"]], [true, true]);
   assert.equal(reply.hidden, "HIDDEN");
   assert.equal(changes(fake), 3);
   // One that never arrived is sent again.
   fake.after = () => undefined;
   fake.before = (call) => (isChange(call) ? "drop" : undefined);
-  assert.equal((await restarted.write("manage_reply", args("unhide"))).body["error"], "MANAGE_UNCERTAIN");
+  assert.equal((await restarted.write("threads_manage_reply", args("unhide"))).body["error"], "MANAGE_UNCERTAIN");
   fake.before = () => undefined;
-  assert.equal((await restarted.write("manage_reply", args("unhide"))).body["already_done"], false);
+  assert.equal((await restarted.write("threads_manage_reply", args("unhide"))).body["already_done"], false);
   assert.equal(reply.hidden, "UNHUSHED");
 });
