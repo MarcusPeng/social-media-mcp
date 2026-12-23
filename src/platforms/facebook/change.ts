@@ -1,9 +1,9 @@
 import * as z from "zod/v4";
 import { ApiError, causeOf, ToolError } from "../../errors.ts";
-import { isMissing, type Json, refOf } from "../../meta.ts";
+import { type Json, refOf } from "../../meta.ts";
 import type { PartState, Receipt } from "../../store.ts";
 import { canonical, checkReadable, control, sha256 } from "../../write.ts";
-import { facebook, graph, type Method } from "./api.ts";
+import { graph, isUnreadable, type Method } from "./api.ts";
 import { checkText, type Context } from "./publish.ts";
 import { commentId, findInList, postId, readComment, readPost } from "./read.ts";
 import { requireScopes, type Session } from "./session.ts";
@@ -89,7 +89,7 @@ export function deletePost(context: Context, open: () => Promise<Session>, args:
     },
     // Gone means: it cannot be read any more, and the list that showed it before the request no longer does.
     isGone: async (session, error, { listedIn }) =>
-      isMissing(error) && listedIn !== undefined && await findInList(session, listedIn, { fields: "id" }, args.post_id).catch(() => undefined) === false,
+      isUnreadable(error) && listedIn !== undefined && await findInList(session, listedIn, { fields: "id" }, args.post_id).catch(() => undefined) === false,
     request: ["DELETE", {}],
   });
 }
@@ -118,7 +118,7 @@ export function manageComment(context: Context, open: () => Promise<Session>, ar
     },
     // Gone means: the list that showed it for the preview was read to its end without it, and it cannot be read by itself.
     isGone: async (session, error) => error instanceof ToolError && error.code === "OUTSIDE_ACCOUNT_OR_INVALID_TARGET" &&
-      await graph("GET", args.comment_id, { fields: "id" }, session).then(() => false, isMissing),
+      await graph("GET", args.comment_id, { fields: "id" }, session).then(() => false, isUnreadable),
     request: action === "delete" ? ["DELETE", {}] : ["POST", { is_hidden: String(action === "hide") }],
   });
 }
@@ -156,7 +156,7 @@ async function change(
     return { ...preview, preview_id: idFor(version), ...shown };
   } catch (error) {
     const last = store.latestReceipt(fingerprint);
-    if (!last || !item.deletes || !last.parts[0]!.deleting || !(isMissing(error) || (error as ToolError).code === "OUTSIDE_ACCOUNT_OR_INVALID_TARGET")) throw error;
+    if (!last || !item.deletes || !last.parts[0]!.deleting || !(isUnreadable(error) || (error as ToolError).code === "OUTSIDE_ACCOUNT_OR_INVALID_TARGET")) throw error;
     if (last.outcome === "done") return { preview_id: last.previewId, executed: false, ...finished(item, last, true), completed: undefined };
     return { ...preview, preview_id: last.previewId, next_step: "An earlier deletion was not confirmed, and the item can no longer be read. Execute to find out if it is gone." };
   }
@@ -224,7 +224,7 @@ async function execute(
       const { success } = await graph(method, item.targetId, params, session);
       if (success !== true) throw new ApiError("UNEXPECTED_META_RESPONSE", "Facebook did not confirm the change.", success === false);
     } catch (error) {
-      const outcome = error instanceof ApiError && error.rejected && !(item.deletes && isMissing(error)) ? "failed" : "uncertain";
+      const outcome = error instanceof ApiError && error.rejected && !(item.deletes && isUnreadable(error)) ? "failed" : "uncertain";
       save(receipt, outcome);
       return problem(outcome, error);
     }

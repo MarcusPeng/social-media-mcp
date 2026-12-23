@@ -172,3 +172,15 @@ test("a comment that only left the list does not count as deleted", async (t) =>
   fake.before = ({ path }) => (path.endsWith("/comments") ? { body: { data: [] } } : undefined);
   assert.equal((await execute()).body["error"], "DELETE_UNCERTAIN");
 });
+
+test("a plain lack of permission does not count as deleted", async (t) => {
+  const { fake, app } = await setup(t);
+  const post = fake.addPost("Still here");
+  const { preview_id } = (await app.call("facebook_delete_post", { post_id: post.id })).body;
+  const args = { post_id: post.id, mode: "execute", preview_id };
+  fake.before = (call) => (changes(call) ? "drop" : undefined);
+  await app.call("facebook_delete_post", args);
+  fake.before = ({ path }) => (path === `v27.0/${post.id}` ? FakeFacebook.error(403, 10, "(#10) Application does not have permission for this action")
+    : path.endsWith("/published_posts") ? { body: { data: [] } } : undefined);
+  assert.equal((await app.call("facebook_delete_post", args)).body["error"], "DELETE_UNCERTAIN");
+});

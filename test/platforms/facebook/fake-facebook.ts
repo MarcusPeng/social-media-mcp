@@ -135,6 +135,10 @@ export class FakeFacebook {
   static readonly missing = () => FakeFacebook.error(400, 100,
     "Unsupported get request. Object with ID does not exist, cannot be loaded due to missing permissions, or does not support this operation", { error_subcode: 33 });
 
+  /** What the real Facebook answered in December 2026 when a deleted post was read. */
+  static readonly gone = () => FakeFacebook.error(400, 10,
+    "(#10) Object does not exist, cannot be loaded due to missing permission or reviewable feature, or does not support this operation.");
+
   private time = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "+0000");
 
   private isPublished = (post: FakePost) => post.scheduled === undefined || post.scheduled * 1000 <= this.now;
@@ -143,7 +147,7 @@ export class FakeFacebook {
     const photos = post.photos.map((id) => ({ media_type: "photo", target: { id } }));
     return {
       id: post.id, message: post.message, from: { id: post.from, name: "Name" }, application: { id: post.app, name: "App" },
-      created_time: this.time(post.scheduled && this.isPublished(post) ? post.scheduled * 1000 : post.created),
+      created_time: this.time(post.scheduled ? post.scheduled * 1000 : post.created),
       permalink_url: `https://facebook.example/${post.id}`, is_published: this.isPublished(post),
       ...(this.isPublished(post) ? {} : { scheduled_publish_time: post.scheduled }),
       ...(photos.length === 1 ? { attachments: { data: photos } } : {}),
@@ -236,7 +240,7 @@ export class FakeFacebook {
       return { body: { success: true } };
     }
     const post = this.posts.get(id);
-    if (!post) return FakeFacebook.missing();
+    if (!post) return method === "GET" ? FakeFacebook.gone() : FakeFacebook.missing();
     if (edge === "insights") return this.insights(params);
     if (edge === "comments" && method === "POST") {
       return needs("pages_manage_engagement") ?? { body: { id: this.addComment(post, params.get("message")!, { from: page.id }).id } };

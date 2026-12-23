@@ -68,7 +68,7 @@ export function registerFacebook(server: McpServer, run: Run, { config, store, s
     getScheduledPosts(await sessions.open(), args));
   read("facebook_get_comments", readSchemas.get_comments, "Read comments under a post. scope=conversation includes replies to comments. The post must belong to", async (args) =>
     getComments(await sessions.open(), args));
-  read("facebook_get_page_insights", readSchemas.get_page_insights, "Read Page metrics. Meta has them only for Pages with 100 or more likes. For", async (args) =>
+  read("facebook_get_page_insights", readSchemas.get_page_insights, "Read Page metrics. For", async (args) =>
     getPageInsights(await sessions.open(), args, clock));
   read("facebook_get_post_insights", readSchemas.get_post_insights, "Read lifetime metrics of one published post of", async (args) =>
     getPostInsights(await sessions.open(), args));

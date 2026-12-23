@@ -1,4 +1,5 @@
-import { type Json, MetaApi, type Params } from "../../meta.ts";
+import { ApiError } from "../../errors.ts";
+import { isMissing, isObject, type Json, MetaApi, type Params } from "../../meta.ts";
 
 export type Method = "GET" | "POST" | "DELETE";
 /** An access token and its appsecret_proof, which shows Meta that the caller also knows the app secret. */
@@ -30,3 +31,13 @@ export const facebook = new MetaApi({
 
 export const graph = (method: Method, path: string, params: Params, { token, proof }: Auth, timeoutMs?: number): Promise<Json> =>
   facebook.request(method, `${VERSION}/${path}`, { ...params, appsecret_proof: proof }, token, timeoutMs);
+
+/**
+ * The item is gone, or the token may not see it: Meta uses the same answers for both, so this alone proves neither.
+ * The real Facebook answers with code 10 for a deleted post, although the documentation names only code 100.
+ */
+export const isUnreadable = (error: unknown): boolean => {
+  if (isMissing(error)) return true;
+  const meta = error instanceof ApiError ? error.details["meta"] : undefined;
+  return isObject(meta) && meta["code"] === 10 && /object does not exist/i.test(String(meta["message"]));
+};
