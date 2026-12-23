@@ -33,7 +33,7 @@ export interface PartState {
   postedAt?: number;
   /** For Facebook: the item is to be deleted, not only changed. */
   deleting?: boolean;
-  /** For Facebook, set durably before the request: what to look for if the answer is lost. */
+  /** For Facebook and X, set durably before the request: what to look for if the answer is lost. */
   sent?: SentPost;
 }
 
@@ -43,7 +43,7 @@ export interface SentPost {
   photoIds?: string[];
   /** Unix seconds */
   scheduledFor?: number;
-  /** For a comment: the post, and the comments it may be listed under. */
+  /** For a comment: the post, and the comments it may be listed under. On X, `parents` holds the post it replies to. */
   postId?: string;
   parents?: string[];
 }
@@ -125,12 +125,13 @@ export class Store {
     return this.db.prepare("SELECT value FROM kv WHERE key = ?").get(key)?.["value"] as string | undefined;
   }
 
-  token(): TokenState | undefined {
+  /** X stores a login of its own form. */
+  token<T = TokenState>(): T | undefined {
     const text = this.get("token");
-    return text === undefined ? undefined : (JSON.parse(text) as TokenState);
+    return text === undefined ? undefined : (JSON.parse(text) as T);
   }
 
-  saveToken(state: TokenState): void {
+  saveToken<T = TokenState>(state: T): void {
     this.db.prepare("INSERT OR REPLACE INTO kv VALUES ('token', ?)").run(JSON.stringify(state));
   }
 
@@ -151,7 +152,7 @@ export class Store {
   /** Whether this post or comment is already the confirmed result of another call. */
   isResult(operation: string, postId: string): boolean {
     return this.db
-      .prepare("SELECT 1 FROM receipts WHERE operation = ? AND json_extract(parts, '$[0].postId') = ? LIMIT 1")
+      .prepare("SELECT 1 FROM receipts, json_each(parts) WHERE operation = ? AND json_extract(json_each.value, '$.postId') = ? LIMIT 1")
       .get(operation, postId) !== undefined;
   }
 

@@ -5,6 +5,7 @@ import { badConfig, ToolError } from "./errors.ts";
 import { isPlain, notPlain } from "./fields.ts";
 import { FACEBOOK_KEYS, type FacebookConfig, readFacebookConfig } from "./platforms/facebook/config.ts";
 import { readThreadsConfig, THREADS_KEYS, type ThreadsConfig } from "./platforms/threads/config.ts";
+import { readXConfig, X_KEYS, type XConfig } from "./platforms/x/config.ts";
 
 /** A platform that was meant to work but cannot. The others are served without it. */
 export interface TurnedOff {
@@ -23,11 +24,12 @@ export interface Config {
   secrets: string[];
   threads: ThreadsConfig | undefined;
   facebook: FacebookConfig | undefined;
+  x: XConfig | undefined;
 }
 
-const KNOWN: readonly string[] = ["PROFILE_NAME", ...THREADS_KEYS, ...FACEBOOK_KEYS];
+const KNOWN: readonly string[] = ["PROFILE_NAME", ...THREADS_KEYS, ...FACEBOOK_KEYS, ...X_KEYS];
 /** A setting that starts like a platform's but is unknown is probably misspelled. In any case, since `threads_` is meant too. */
-const PLATFORM_KEY = /^(THREADS|FACEBOOK)_/i;
+const PLATFORM_KEY = /^(THREADS|FACEBOOK|X)_/i;
 /** Earlier names of PROFILE_NAME. */
 const OLD_NAMES = ["THREADS_ACCOUNT", "SOCIAL_ACCOUNT"];
 const renamed = (key: string) => badConfig(`${key} is now called PROFILE_NAME. Rename it to PROFILE_NAME and keep its value.`);
@@ -81,7 +83,9 @@ export function loadFromFile(file: string, dataDir: string | undefined, env: Val
   }
   const ignored: string[] = [];
   const values = parseEnvFile(text, ignored);
-  for (const key of KNOWN) {
+  // The names of X are short, so another program may use them too. They matter only if the profile has X.
+  const checked = X_KEYS.some((key) => values[key]) ? KNOWN : KNOWN.filter((key) => !X_KEYS.includes(key));
+  for (const key of checked) {
     if (env[key] !== undefined && env[key] !== (values[key] ?? "")) {
       throw badConfig(`${key} is already set in the process environment with a different value. Unset it and start again.`);
     }
@@ -133,11 +137,12 @@ function build(values: Values, dataDir: string, ignored: string[]): Config {
   const zone = value("THREADS_TIME_ZONE");
   const timeZone = zone && isTimeZone(zone) ? zone : computerTimeZone();
   const facebook = read("Facebook", "FACEBOOK_", (get, name, dir) => readFacebookConfig(get, name, dir, timeZone));
-  if (!threads && !facebook) {
+  const x = read("X", "X_", readXConfig);
+  if (!threads && !facebook && !x) {
     if (off.length) throw noPlatformLeft(off, ignored);
-    throw badConfig(`No platform is filled in. Fill in all required fields of at least one platform. Available: Threads, Facebook.${ignoredNote(ignored)}`);
+    throw badConfig(`No platform is filled in. Fill in all required fields of at least one platform. Available: Threads, Facebook, X.${ignoredNote(ignored)}`);
   }
   const secrets = Object.keys(values).filter((key) => PLATFORM_KEY.test(key) && /SECRET|TOKEN/i.test(key))
     .map((key) => value(key).replace(/^["'`\s]+|["'`\s]+$/g, "")).filter((text) => text.length >= 16);
-  return { profile, off, ignored, secrets, threads, facebook };
+  return { profile, off, ignored, secrets, threads, facebook, x };
 }

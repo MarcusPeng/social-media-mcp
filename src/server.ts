@@ -3,6 +3,7 @@ import type { TurnedOff } from "./config.ts";
 import { type Secrets, ToolError } from "./errors.ts";
 import { type Facebook, registerFacebook } from "./platforms/facebook/tools.ts";
 import { registerThreads, type Threads } from "./platforms/threads/tools.ts";
+import { registerX, type X } from "./platforms/x/tools.ts";
 
 type Json = Record<string, unknown>;
 /** Runs a tool's work and turns its result or error into the answer for the agent. */
@@ -15,11 +16,12 @@ export interface App {
   secrets: Secrets;
   threads: Threads | undefined;
   facebook?: Facebook | undefined;
+  x?: X | undefined;
   off?: TurnedOff[];
 }
 
 /** One profile, with tools only for the platforms that are filled in. */
-export function createServer({ profile, secrets, threads, facebook, off = [] }: App): McpServer {
+export function createServer({ profile, secrets, threads, facebook, x, off = [] }: App): McpServer {
   const server = new McpServer(
     // Some clients build tool names from this and do not allow dots.
     { name: `social-${profile.replaceAll(".", "-")}`, version: VERSION },
@@ -56,6 +58,7 @@ export function createServer({ profile, secrets, threads, facebook, off = [] }: 
 
   if (threads) registerThreads(server, run, threads);
   if (facebook) registerFacebook(server, run, facebook);
+  if (x) registerX(server, run, x);
   return server;
 }
 
