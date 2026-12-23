@@ -486,7 +486,7 @@ Not known are in particular:
 
 ### Other systems
 
-The real services were used only from macOS. The automated tests for Threads and Facebook passed on macOS, Linux and Windows. Those for X passed on macOS and Linux, and have not run on Windows yet. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux and macOS, starts, and refuses to run without settings, but was never used with a real account.
+Threads and Facebook were used for real only from macOS, and X not at all. The automated tests for all three passed on macOS, Linux and Windows. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux and macOS, starts, and refuses to run without settings, but was never used with a real account.
 
 ## Security
 
