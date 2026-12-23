@@ -1,9 +1,11 @@
 # social-media-mcp
 
-An MCP server that lets an agent use social media through **exactly one profile**. It works with [Threads](https://developers.facebook.com/documentation/threads) (13 tools) and [Facebook Pages](https://developers.facebook.com/documentation/pages-api/overview) (12 tools). Instagram and X are planned, but nothing has been built for them yet.
+An MCP server that lets an agent use social media through **exactly one profile**. It works with [Threads](https://developers.facebook.com/documentation/threads) (13 tools), [Facebook Pages](https://developers.facebook.com/documentation/pages-api/overview) (12 tools) and [X](https://docs.x.com/x-api/introduction) (6 tools). Instagram is planned, but nothing has been built for it yet.
 
-**To start:** get the credentials for [Threads](#threads-create-a-meta-app) or [Facebook](#facebook-create-a-meta-app), [write an env file](#write-one-env-file-per-profile), and [add the server to your agent](#add-the-server-to-your-agents).
+**To start:** get the credentials for [Threads](#threads-create-a-meta-app), [Facebook](#facebook-create-a-meta-app) or [X](#x-create-an-app), [write an env file](#write-one-env-file-per-profile), and [add the server to your agent](#add-the-server-to-your-agents).
 
+> **X support is untested.** It was built from X's documentation in December 2026 and has never been used with the real X. X also charges for every call. See [What X costs](#what-x-costs).
+>
 > **Facebook support is new.** It was tried on only one real Page. See [What was tested](#what-was-tested).
 >
 > **While your Meta app is in development mode, the public cannot see what it posts to Facebook.** The post succeeds and you can see it yourself. See [Who can see Facebook posts](#who-can-see-facebook-posts).
@@ -15,7 +17,7 @@ An MCP server that lets an agent use social media through **exactly one profile*
 - If one platform fails, for example because its token expired, the tools of the others keep working.
 - Runs on Node.js 24.12 or newer, or in Docker. Real use so far was only on macOS.
 
-This is an unofficial, independent project. It is not affiliated with, made by or endorsed by Meta. You need your own Meta app.
+This is an unofficial, independent project. It is not affiliated with, made by or endorsed by Meta or X. You need your own Meta or X app.
 
 ## Tools
 
@@ -50,7 +52,19 @@ Every tool name starts with its platform.
 
 Videos, Reels, Stories, Messenger, ads, groups, events, mentions and other people's Pages are not supported.
 
-Lists return 25 items, or up to 100 with `limit`, and `has_more` with a `cursor` for the next page. If Threads does not link to a next page, the server looks for one more item, which takes an extra request. A `cursor` works only with the same other arguments.
+| Tool | What it does |
+|---|---|
+| `x_get_account` | The account and the state of its login |
+| `x_get_posts`, `x_get_post` | The account's own posts. Replies and reposts are listed only with `include_replies` and `include_reposts` |
+| `x_get_mentions` | Posts by others that mention the account. `include_authors` adds their names and costs more |
+| `x_publish_post` | Publish a post or a thread of up to 12 parts, each with text, links and up to 20 images |
+| `x_delete_post` | Permanently delete one of the account's own posts or replies |
+
+On X, replies to other people, hiding replies, metrics, videos, GIFs and polls are not supported yet. Likes, follows, direct messages, search, quotes and scheduling are not planned.
+
+X has its own [MCP server](https://docs.x.com/tools/mcp). According to its documentation, it covers reading and searching posts, users, bookmarks, trends, news and Articles. It does not mention publishing ordinary posts, previews or protection against posting twice, which are the point of this one.
+
+Lists return 25 items, on X 10 because each one costs money, or up to 100 with `limit`, and `has_more` with a `cursor` for the next page. If Threads does not link to a next page, the server looks for one more item, which takes an extra request. A `cursor` works only with the same other arguments.
 
 ## Setup
 
@@ -129,6 +143,48 @@ New Meta apps start in development mode. Meta [says](https://developers.facebook
 
 The server cannot see the app's mode, so its results do not tell whether the public can see a post.
 
+### X: create an app
+
+1. Sign in to the [X Developer Console](https://console.x.com) and create an app. X charges from [credits](https://docs.x.com/x-api/getting-started/pricing) that you buy there first. There you can also set a spending limit, which this server does not have.
+2. In the app's settings for user authentication, choose:
+   - **App permissions:** Read and write.
+   - **Type of app:** **Native App** is recommended. It has no secret that could leak. The other types work too, and need their client secret.
+   - **Callback URI:** exactly `http://127.0.0.1:8721/callback`. `localhost` is not the same.
+   - **Website URL:** any address of yours.
+3. Note the **OAuth 2.0 Client ID**, and for the other types the **Client Secret**. The API key, the bearer token and the access tokens shown there are not needed.
+4. Put them and the numeric user ID of the account into the [env file](#write-one-env-file-per-profile). If you do not know the ID, enter `1`. The login below then refuses, stores nothing, and names the right ID.
+
+Use a separate X app for each place that logs in as the same account. X keeps only one login per account and app, so a second one elsewhere ends the first.
+
+### X: log in
+
+```sh
+node src/main.ts login --env .env.alice
+```
+
+The command prints an address and tries to open it. **X logs in whichever account the browser is signed in to**, so check that first. After you approve, the terminal shows the account. If it is not the one in the env file, nothing is stored. The command waits 10 minutes.
+
+It asks for these permissions: `tweet.read` and `users.read` to read, `tweet.write` to publish and delete, `media` for images, and `offline.access` to stay logged in.
+
+**If the browser is on another computer**, for example with a server or a container, open the address there and approve. The browser then shows a page that cannot be loaded, whose address starts with `http://127.0.0.1:8721/callback`. Copy that whole address and paste it into the terminal. X accepts it for only 30 seconds. In Docker, use the same volume as the server:
+
+```sh
+docker run --rm -it --init --env-file .env.alice -v social-media-mcp-data:/data social-media-mcp login
+```
+
+Restart a server that was started before the first login.
+
+### X: rules for automated accounts
+
+If an agent posts on its own, X counts the account as automated. Its [developer guidelines](https://docs.x.com/developer-guidelines) then require:
+
+- the **Automated** label, under **Settings > Your account > Automation** of that account,
+- a bio that says it is a bot and who operates it,
+- a link to an account that a person manages, which the label asks for,
+- no mentions of people who did not ask for them, and no identical posts on several accounts.
+
+**This can make public who is behind the account.** Decide before the first post whether that is acceptable. The server cannot set or check any of this.
+
 ### Write one env file per profile
 
 In a clone of this repository:
@@ -201,12 +257,15 @@ Publishing media can take several minutes, so allow long tool calls if your clie
 | `FACEBOOK_PAGE_ID` | Required for Facebook. The numeric Page ID. A token of a person or another Page is refused |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Required for Facebook. The app that made the token. The secret is used to check the token and to sign requests |
 | `FACEBOOK_PAGE_ACCESS_TOKEN` | Required for Facebook. The Page access token |
+| `X_USER_ID` | Required for X. The numeric ID of the account. A login of any other account is refused |
+| `X_CLIENT_ID` | Required for X. The OAuth 2.0 Client ID of the X app |
+| `X_CLIENT_SECRET` | Only for X apps that are not of the type Native App |
 
 `--env` is required. There is no default profile, and the server does not look for a `.env` file.
 
 ## State and token renewal
 
-State is kept in `data/<profile>/<platform>/`, for example `data/alice/threads/`, next to the env file, or under the folder given with `--data`. It holds a record of what was published and, for Threads, the renewed token. The env file is never changed.
+State is kept in `data/<profile>/<platform>/`, for example `data/alice/threads/`, next to the env file, or under the folder given with `--data`. It holds a record of what was published, for Threads the renewed token, and for X the login. The env file is never changed.
 
 For Threads:
 
@@ -219,6 +278,14 @@ For Threads:
 For Facebook, nothing is renewed and the token is never copied into the state folder. A Page token without an end date still stops working when the person who made it changes their password, removes the app or loses their role on the Page, or when Facebook ends their sessions for security reasons. Then the tools return `TOKEN_REJECTED`. Make a new token, put it in the env file and restart.
 
 Meta reports a second date for such a token, about 90 days ahead, which `check` shows as `data access`. After it, an app normally cannot read a person's data until that person authorizes it again. Meta [lists](https://developers.facebook.com/documentation/facebook-login/auth-vs-data) permissions that do not expire, including all six used here, but does not say what the date means for a Page token. The same page says that a permission the app has not used for 90 days may expire. What really happens then has not been seen yet.
+
+For X:
+
+- `login` stores the tokens in the state folder, never in the env file. Until then, only X is turned off, and the message names the command.
+- An access token lasts about two hours. The server gets a new one when it needs it. For that X gives a refresh token that **works only once**, so it is never sent twice, also not by several servers of one profile.
+- If the answer to a refresh is lost, nobody can tell whether X used up the refresh token. The tools then return `LOGIN_REQUIRED`, and a person must run `login` again. Servers that are running notice the new login by themselves.
+- A login that is not used for about six months ends. For an account that may rest that long, run `renew` about once a month.
+- `check` and `renew` do the same for X: they refresh the login if needed and show the account, permissions and dates. Each run costs about $0.010.
 
 Several servers may share one profile on the same computer. They use file locks, which the operating system releases if a process dies. **The locks are not reliable on network drives, or between a container and its host through a bind mount**, especially with Docker Desktop. There, run one server per profile. Containers on the same host that share a named volume are fine.
 
@@ -286,6 +353,41 @@ All five writing tools work in the same two steps: preview, then the same argume
 
 **Limits.** Meta allows a Page 4,800 calls per day for each person who engaged with it, so a new test Page can reach the limit quickly. The error is then `RATE_LIMITED`, with `retry_after_minutes` if Meta gives a time. Meta's lists show about 600 posts per year.
 
+## Using X
+
+**Publishing and deleting** work in the same two steps as on Threads, with the same result names. The preview also shows the counted length of each part and an estimate of the cost.
+
+- **Text** may have 280 characters. The server counts like X: a link always counts 23, an emoji 2, and most Asian characters 2. If X reports that the account has X Premium, up to 25,000 characters are allowed, and X decides.
+- **Links** go into the text. X turns `example.com` into a link too, which raises the price.
+- **Images** must be JPEG, PNG or WEBP at a public HTTPS address without a query string, with at most 5 MB and up to 1,000 characters of `alt_text`. The server downloads them all before the first part is posted, and uploads them to X.
+- **Threads** are chains of replies to the account's own posts. X limits replies through its API to posts whose author mentioned or quoted the account. X staff [wrote](https://devcommunity.x.com/t/257955) that replying to your own posts works. This server has not tried it.
+- X also restricts mentions of other accounts. The preview says so, and X may refuse the post.
+- Refused at once: links to posts on X, since they would be quotes, and more than one stock symbol such as `$ABC` in a part.
+
+**Lost answers.** After `PUBLISH_UNCERTAIN`, repeat the same call. The server then looks through the account's own posts of those minutes. It continues only if exactly one of them matches in text, images and the post it replies to. Otherwise the call stays uncertain, **nothing is sent again** for 30 days, and `similar_ids` names posts worth a look. If you have checked on X that the post is missing, publish it with a changed text. For a delete, the server reads the post again.
+
+**Duplicates.** The same opening is refused for 30 days, also after a deletion.
+
+**Reading.** Each call reads one page and nothing more. X limits these lists to the newest 3,200 posts, 800 without replies, and 800 mentions.
+
+### What X costs
+
+X charges for each call, in US dollars. Its [price list](https://docs.x.com/x-api/getting-started/pricing) said on 24 December 2026:
+
+| What | Price |
+|---|---|
+| Create a post, or one part of a thread | $0.015 |
+| The same with a link in it | $0.200 |
+| Read a post, also in a list | $0.005, or $0.001 if the account also owns the X app |
+| Read an account | $0.010 |
+| Add alt text to an image | $0.005 |
+| Upload an image | Not in the list. X staff [wrote](https://devcommunity.x.com/t/274646) that it counts like a post, $0.015 |
+| Delete a post | Unclear, $0.005 or $0.010. Estimates use $0.010 |
+
+Every preview, execute, `check` and `x_get_account` reads the account once, to be sure whose it is. X usually charges the same post or account only once per UTC day. Examples: a text post about $0.03, a post with a link about $0.21, a list of 10 posts at most $0.05.
+
+These are **estimates**. Only the Developer Console shows what was really charged. The server has no spending limit, so set one there.
+
 ## Docker
 
 ```sh
@@ -306,7 +408,7 @@ Always name a volume for `/data`. Without it, renewed tokens and publishing reco
 
 ## What was tested
 
-The automated tests use imitations of Threads and Facebook and cover every tool.
+The automated tests use imitations of Threads, Facebook and X and cover every tool.
 
 ### Threads
 
@@ -358,9 +460,19 @@ Not yet tried on the real Facebook:
 - high usage, long lists and Pages with many comments
 - what happens when the token stops working, or after its `data access` date
 
+### X
+
+**Nothing was tried on the real X yet.** Everything about it comes from X's documentation, which contradicts itself in places. Not yet known are in particular:
+
+- whether the login works as documented, with each type of app, in Docker, and on Linux and Windows
+- whether X accepts the replies that make up a thread, and images with alt text
+- whether a post shows up in the account's list soon enough, and in the expected form, to settle a lost answer
+- what X really charges, and whether it answers refused requests as documented
+- posts of more than 280 characters with X Premium
+
 ### Other systems
 
-The real services were used only from macOS. The automated tests, which include Facebook, passed on macOS, Linux and Windows. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux and macOS, starts, and refuses to run without settings, but was never used with a real account.
+The real services were used only from macOS. The automated tests for Threads and Facebook passed on macOS, Linux and Windows. Those for X ran only on macOS so far. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux and macOS, starts, and refuses to run without settings, but was never used with a real account.
 
 ## Security
 
@@ -375,7 +487,9 @@ The server cannot protect against:
 - instructions hidden in posts, replies and comments that the agent reads,
 - posts made by hand or by other tools, which its duplicate check does not see.
 
-If a Threads token leaks, remove the app under **Website permissions** in the account's Threads settings. If a Facebook Page token leaks, remove the app in the Facebook settings of the person who made it (**Business integrations** or **Apps and websites**). If the app secret leaks, reset it in the App Dashboard.
+For X, the server itself downloads the images you name, so their hosts see the address of your computer.
+
+If a Threads token leaks, remove the app under **Website permissions** in the account's Threads settings. If a Facebook Page token leaks, remove the app in the Facebook settings of the person who made it (**Business integrations** or **Apps and websites**). If an X login leaks, remove the app under **Connected apps** in the account's X settings. If the app secret leaks, reset it in the App Dashboard, or in the X Developer Console.
 
 ## Development
 
@@ -387,7 +501,7 @@ npm run build
 npm run check:package
 ```
 
-The tests never contact the real Threads or Facebook. Node.js runs the TypeScript source directly. `dist/` is only needed for an npm package.
+The tests never contact the real Threads, Facebook or X. Node.js runs the TypeScript source directly. `dist/` is only needed for an npm package.
 
 ## License
 
