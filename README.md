@@ -4,7 +4,7 @@ An MCP server that lets an agent use social media through **exactly one profile*
 
 **To start:** get the credentials for [Threads](#threads-create-a-meta-app), [Facebook](#facebook-create-a-meta-app) or [X](#x-create-an-app), [write an env file](#write-one-env-file-per-profile), and [add the server to your agent](#add-the-server-to-your-agents).
 
-> **X support is untested.** It was built from X's documentation in December 2026 and has never been used with the real X. X also charges for every call. See [What X costs](#what-x-costs).
+> **X support has never been used with the real X.** It follows X's documentation and own code of December 2026, and reports of other developers. [What was tested](#x) says what rests on what. X also charges for every call. See [What X costs](#what-x-costs).
 >
 > **Facebook support is new.** It was tried on only one real Page. See [What was tested](#what-was-tested).
 >
@@ -55,8 +55,8 @@ Videos, Reels, Stories, Messenger, ads, groups, events, mentions and other peopl
 | Tool | What it does |
 |---|---|
 | `x_get_account` | The account and the state of its login |
-| `x_get_posts`, `x_get_post` | The account's own posts. Replies and reposts are listed only with `include_replies` and `include_reposts` |
-| `x_get_mentions` | Posts by others that mention the account. `include_authors` adds their names and costs more |
+| `x_get_posts`, `x_get_post` | The account's own posts. Replies and reposts are listed only with `include_replies` and `include_reposts`. `include_media` describes images and videos and costs more |
+| `x_get_mentions` | Posts by others that mention the account. `include_authors` adds their names, `include_media` describes their media. Both cost more |
 | `x_publish_post` | Publish a post or a thread of up to 12 parts, each with text, links and up to 20 images |
 | `x_delete_post` | Permanently delete one of the account's own posts or replies |
 
@@ -145,7 +145,7 @@ The server cannot see the app's mode, so its results do not tell whether the pub
 
 ### X: create an app
 
-1. Sign in to the [X Developer Console](https://console.x.com) and create an app. X charges from [credits](https://docs.x.com/x-api/getting-started/pricing) that you buy there first. There you can also set a spending limit, which this server does not have.
+1. Sign in to the [X Developer Console](https://console.x.com) and create an app. X charges from [credits](https://docs.x.com/x-api/getting-started/pricing) that you buy there first. There you can also set a spending limit, which this server does not have. If X later answers that the client is not enrolled, the app is not attached to the pay-per-use package there.
 2. In the app's settings for user authentication, choose:
    - **App permissions:** Read and write.
    - **Type of app:** **Native App** is recommended. It has no secret that could leak. The other types work too, and need their client secret.
@@ -184,6 +184,8 @@ If an agent posts on its own, X counts the account as automated. Its [developer 
 - no mentions of people who did not ask for them, and no identical posts on several accounts.
 
 **This can make public who is behind the account.** Decide before the first post whether that is acceptable. The server cannot set or check any of this.
+
+Developers also report that X restricted or suspended accounts that posted through the API, above all new ones and several posts at once. X then answers `Your account is not permitted to access this feature`. Do not repeat such calls. Look at the account on x.com first.
 
 ### Write one env file per profile
 
@@ -359,12 +361,12 @@ All five writing tools work in the same two steps: preview, then the same argume
 
 - **Text** may have 280 characters. The server counts like X: a link always counts 23, an emoji 2, and most Asian characters 2. If X reports that the account has X Premium, up to 25,000 characters are allowed, and X decides.
 - **Links** go into the text. X turns `example.com` into a link too, which raises the price.
-- **Images** must be JPEG, PNG or WEBP at a public HTTPS address without a query string, with at most 5 MB and up to 1,000 characters of `alt_text`. The server downloads them all before the first part is posted, and uploads them to X.
-- **Threads** are chains of replies to the account's own posts. X limits replies through its API to posts whose author mentioned or quoted the account. X staff [wrote](https://devcommunity.x.com/t/257955) that replying to your own posts works. This server has not tried it.
+- **Images** must be JPEG, PNG or WEBP at a public HTTPS address without a query string, with at most 5 MB and up to 1,000 characters of `alt_text`. The server downloads them all before the first part is posted, and uploads them to X. X documents up to 20 images per post since December 2026. Other clients still stop at 4, because X refused more. If it still does, it refuses after charging for the uploads, and a thread stops at that part.
+- **Threads** are chains of replies to the account's own posts. X limits replies through its API to posts whose author mentioned or quoted the account. X staff [wrote](https://devcommunity.x.com/t/257955) that replying to your own posts works, and developers confirmed it in October 2026.
 - X also restricts mentions of other accounts. The preview says so, and X may refuse the post.
 - Refused at once: links to posts on X, since they would be quotes, and more than one stock symbol such as `$ABC` in a part.
 
-**Lost answers.** After `PUBLISH_UNCERTAIN`, repeat the same call. The server then looks through the account's own posts of those minutes. It continues only if exactly one of them matches in text, images and the post it replies to. Otherwise the call stays uncertain, **nothing is sent again** for 30 days, and `similar_ids` names posts worth a look. If you have checked on X that the post is missing, publish it with a changed text. For a delete, the server reads the post again.
+**Lost answers.** A post can exist although no answer arrived, or although X answered 403. That was reported for duplicates and for posts that its spam filter held back for a while. So `PUBLISH_UNCERTAIN` also covers every 403 in which X names no problem type, and `cause` shows X's words. After it, repeat the same call. The server then looks through the account's own posts of those minutes. It continues only if exactly one of them matches in text, images and the post it replies to. Otherwise the call stays uncertain, **nothing is sent again** for 30 days, and `similar_ids` names posts worth a look. If you have checked on X that the post is missing, publish it with a changed text. For a delete, the server reads the post again.
 
 **Duplicates.** The same opening is refused for 30 days, also after a deletion.
 
@@ -379,12 +381,13 @@ X charges for each call, in US dollars. Its [price list](https://docs.x.com/x-ap
 | Create a post, or one part of a thread | $0.015 |
 | The same with a link in it | $0.200 |
 | Read a post, also in a list | $0.005, or $0.001 if the account also owns the X app |
-| Read an account | $0.010 |
+| Read an account | $0.010. X staff [wrote](https://devcommunity.x.com/t/273290) that reading the logged-in account is free. Estimates use $0.010 |
+| Describe an image or video when reading, with `include_media` | Not in the list. X staff [announced](https://devcommunity.x.com/t/279110) $0.005 |
 | Add alt text to an image | $0.005 |
 | Upload an image | Not in the list. X staff [wrote](https://devcommunity.x.com/t/274646) that it counts like a post, $0.015 |
 | Delete a post | Unclear, $0.005 or $0.010. Estimates use $0.010 |
 
-Every preview, execute, `check` and `x_get_account` reads the account once, to be sure whose it is. X usually charges the same post or account only once per UTC day. Examples: a text post about $0.03, a post with a link about $0.21, a list of 10 posts at most $0.05.
+Every preview, execute, `check` and `x_get_account` reads the account once, to be sure whose it is. X usually charges the same post or account only once per UTC day. Examples: a text post about $0.03, a post with a link about $0.21, a list of 10 posts at most $0.05. Developers report that X also charged for some refused calls and failed uploads.
 
 These are **estimates**. Only the Developer Console shows what was really charged. The server has no spending limit, so set one there.
 
@@ -462,13 +465,24 @@ Not yet tried on the real Facebook:
 
 ### X
 
-**Nothing was tried on the real X yet.** Everything about it comes from X's documentation, which contradicts itself in places. Not yet known are in particular:
+**This server has never been used with the real X.** The tests use a fake X that answers as the sources below say. In December 2026 its requests were compared with them:
 
-- whether the login works as documented, with each type of app, in Docker, and on Linux and Windows
-- whether X accepts the replies that make up a thread, and images with alt text
-- whether a post shows up in the account's list soon enough, and in the expected form, to settle a lost answer
-- what X really charges, and whether it answers refused requests as documented
-- posts of more than 280 characters with X Premium
+| Part | Rests on |
+|---|---|
+| Login, renewing it, permissions | X's own command-line tool `xurl`, and a developer's report of a login like this one: a Native App without a secret and a `127.0.0.1` address |
+| Creating posts, and threads as replies to own posts | X's own code, statements of X staff, and reports of developers |
+| Uploading images | X's documentation and samples, and reports of developers. X's own tool uploads in several steps, this server in one |
+| Alt text, deleting, reading | X's documentation and libraries |
+| Errors and prices | X's documentation, and single reports where it is silent |
+
+Not known are in particular:
+
+- how soon a new post shows up in the account's list, which settles a lost answer. Reports range from seconds to more than 15 minutes. Until then the call stays uncertain
+- whether X uses the key against double posts that the server sends. Nothing relies on it
+- whether X accepts more than 4 images in a post
+- what X really charges for uploads, deletions and refused calls
+- whether posts of more than 280 characters work with X Premium
+- the login in Docker, and on Linux and Windows
 
 ### Other systems
 
