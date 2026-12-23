@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { type TestContext, test } from "node:test";
+import { ALICE, ALICE_TOKEN, BOB, start, tempDir, writeEnv } from "./helpers.ts";
+import { APP, FakeThreads } from "./fake-threads.ts";
+
+async function setup(t: TestContext) {
+  const fake = new FakeThreads();
+  t.after(fake.install());
+  fake.addToken(ALICE_TOKEN, ALICE);
+  return { fake, app: await start(t, fake, writeEnv(tempDir(), "alice", ALICE.id, ALICE_TOKEN)) };
+}
+
+test("the tools are the nine of this version", async (t) => {
+  const { app } = await setup(t);
+  const { tools } = await app.client.listTools();
+  assert.deepEqual(tools.map(({ name }) => name).sort(), [
+    "get_account_insights", "get_post", "get_post_insights", "get_posts", "get_profile", "get_replies", "get_trending_topics", "publish_post", "reply_to_post",
+  ]);
+  assert.ok(tools.every(({ inputSchema }) => inputSchema["additionalProperties"] === false));
+  assert.deepEqual(tools.filter(({ annotations }) => !annotations?.readOnlyHint).map(({ name }) => name).sort(), ["publish_post", "reply_to_post"]);
+});
+
+test("get_profile returns the exact ID", async (t) => {
+  const { app } = await setup(t);
+  const { body } = await app.call("get_profile");
+  assert.equal(body["account"], "alice");
+  assert.equal(body["id"], "30000000000000017");
+  assert.equal(body["username"], "alice.example");
+});
+
+test("pages can be followed to the end, and a cursor fits only its own query", async (t) => {
+  const { fake, app } = await setup(t);
+  for (let n = 1; n <= 5; n++) fake.addPost(ALICE, `Post ${n}`);
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const { body } = await app.call("get_posts", { limit: 2, ...(cursor ? { cursor } : {}) });
+    assert.equal(body["count"], body["data"].length);
+    seen.push(...body["data"].map((post: any) => post.text));
+    cursor = body["cursor"];
+    assert.equal(body["has_more"], cursor !== undefined);
+  } while (cursor);
+  assert.deepEqual(seen, ["Post 5", "Post 4", "Post 3", "Post 2", "Post 1"]);
+  const first = await app.call("get_posts", { limit: 2 });
+  assert.ok(!first.text.includes(ALICE_TOKEN));
+  assert.equal((await app.call("get_posts", { limit: 3, cursor: first.body["cursor"] })).body["error"], "CURSOR_EXPIRED_OR_QUERY_CHANGED");
+  assert.deepEqual((await app.call("get_posts", { search: "POST 3" })).body["data"].map((post: any) => post.text), ["Post 3"]);
+});
+
+test("words that look like credentials do not break a page, and real secrets are removed", async (t) => {
+  const { fake, app } = await setup(t);
+  const post = fake.addPost(ALICE, "Mine");
+  const comment = fake.addPost(BOB, "bearer of access_token news, client_secret: none", post);
+  fake.addPost(BOB, `leaked ${ALICE_TOKEN} and ${APP.secret}`, post);
+  fake.addPost(ALICE, "nested", comment);
+  const { body, isError, text } = await app.call("get_replies", { post_id: post.id });
+  assert.equal(isError, false);
+  assert.deepEqual(body["data"].map((reply: any) => reply.text), [comment.text, "leaked [REDACTED] and [REDACTED]"]);
+  assert.ok(!text.includes(ALICE_TOKEN) && !text.includes(APP.secret));
+  assert.equal((await app.call("get_replies", { post_id: post.id, scope: "conversation" })).body["count"], 3);
+});
+
+test("posts of others cannot be read through the account tools", async (t) => {
+  const { fake, app } = await setup(t);
+  const theirs = fake.addPost(BOB, "Theirs");
+  for (const tool of ["get_post", "get_replies", "get_post_insights"]) {
+    assert.equal((await app.call(tool, { post_id: theirs.id })).body["error"], "OUTSIDE_ACCOUNT_OR_INVALID_TARGET");
+  }
+  const mine = fake.addPost(ALICE, "Mine");
+  const { body } = await app.call("get_post", { post_id: mine.id });
+  assert.equal(body["text"], "Mine");
+  assert.match(body["text_fingerprint"], /^[0-9a-f]{64}$/);
+});
+
+test("insights name the metrics that are missing", async (t) => {
+  const { fake, app } = await setup(t);
+  const { id: post_id } = fake.addPost(ALICE, "Mine");
+  const { body } = await app.call("get_post_insights", { post_id, metrics: ["likes", "views"] });
+  assert.deepEqual(body["unavailable_metrics"], ["views"]);
+  assert.equal((await app.call("get_account_insights")).body["data"][0].total_value.value, 3);
+  const until = Math.floor(fake.now / 1000);
+  for (const args of [
+    { since: until - 100 }, { since: until, until: until - 100 }, { since: until - 100, until: until + 100 },
+    { metrics: ["followers_count"], since: until - 100, until }, { metrics: ["follower_demographics"] }, { breakdown: "age" },
+  ]) assert.equal((await app.call("get_account_insights", args)).body["error"], "INVALID_ARGUMENTS", JSON.stringify(args));
+});
+
+test("trending topics use the app token", async (t) => {
+  const { app } = await setup(t);
+  assert.deepEqual((await app.call("get_trending_topics", { country_code: "US" })).body["trends"], [{ trend_id: "77", title: "Topic" }]);
+  assert.equal((await app.call("get_trending_topics", { country_code: "FR" })).isError, true);
+});
+
+test("Meta's error details reach the agent, without secrets", async (t) => {
+  const { fake, app } = await setup(t);
+  await app.call("get_profile");
+  const cases = [
+    [FakeThreads.error(400, 100, `Bad call with ${ALICE_TOKEN}`, 33), "META_REJECTED_CHECK_PERMISSIONS_OR_PARAMETERS"],
+    [FakeThreads.error(400, 4, "Too many calls"), "RATE_LIMITED"],
+    [FakeThreads.error(429, 1, "Slow down"), "RATE_LIMITED"],
+    [FakeThreads.error(400, 10, "Not approved"), "ADVANCED_ACCESS_REQUIRED_OR_DENIED"],
+    [FakeThreads.error(500, 2, "Try later"), "META_SERVER_ERROR"],
+    [{ status: 302, body: {} }, "UNEXPECTED_META_RESPONSE"],
+    [{ status: 502, body: "<html>" }, "UNEXPECTED_META_RESPONSE"],
+    ["drop", "REQUEST_FAILED"],
+  ] as const;
+  for (const [answer, code] of cases) {
+    fake.before = () => answer;
+    const { body, text, isError } = await app.call("get_posts");
+    assert.equal(isError, true);
+    assert.equal(body["error"], code);
+    assert.ok(!text.includes(ALICE_TOKEN));
+    if (code !== "UNEXPECTED_META_RESPONSE" && code !== "REQUEST_FAILED") assert.equal(body["meta"]["trace_id"], "FakeTrace1");
+  }
+});
