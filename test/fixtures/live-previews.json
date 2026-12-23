@@ -1,0 +1,1769 @@
+{
+ "answers": {
+  "threads text": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "5da274e6d0355a1f43e71693c0aeaa5f1dcc098a9e6c5b9efd479bcad3bf5c73",
+   "username": "alice.example",
+   "scope": "{\"arguments\":{\"parts\":[{\"text\":\"Hello\"}]},\"operation\":\"threads_publish_post\",\"profile\":\"alice\",\"user_id\":\"30000000000000017\"}",
+   "executed": false
+  },
+  "threads thread": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "51cdea234c068a7a7aa31f4ffac4f8c4b7c984a1b34f19d6e089cff7b8d84d7a",
+   "username": "alice.example",
+   "scope": "{\"arguments\":{\"parts\":[{\"link_attachment\":\"https://example.com/\",\"text\":\"One\",\"topic_tag\":\"bread\"},{\"media\":[{\"alt_text\":\"a\",\"type\":\"IMAGE\",\"url\":\"https://cdn.example.com/a.jpg\"},{\"alt_text\":\"b\",\"type\":\"IMAGE\",\"url\":\"https://cdn.example.com/b.jpg\"}],\"text\":\"Two\"},{\"quote_post_id\":\"9100000000000001\",\"text\":\"Three\"}]},\"operation\":\"threads_publish_post\",\"profile\":\"alice\",\"user_id\":\"30000000000000017\"}",
+   "executed": false,
+   "quoted_posts": [
+    {
+     "part": 3,
+     "id": "9100000000000001",
+     "media_type": "TEXT_POST",
+     "text": "Mine",
+     "timestamp": "2030-01-10T12:00:00+0000",
+     "permalink": "https://threads.example/9100000000000001"
+    }
+   ]
+  },
+  "threads reply": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "33cbd0d65b72ed008e8b1e4c4790b15687f48b751f2a0c4946f8622907e504c4",
+   "username": "alice.example",
+   "scope": "{\"arguments\":{\"parts\":[{\"text\":\"Thanks\"}],\"post_id\":\"9100000000000001\",\"reply_id\":\"9100000000000002\"},\"operation\":\"threads_reply_to_post\",\"profile\":\"alice\",\"user_id\":\"30000000000000017\"}",
+   "executed": false
+  },
+  "threads hide": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "15fe412cb0bb3f123c68916182c35920ae2858755e32c8bd94a6e32f88f47e82",
+   "username": "alice.example",
+   "scope": "{\"arguments\":{\"action\":\"hide\",\"post_id\":\"9100000000000001\",\"reply_id\":\"9100000000000002\"},\"operation\":\"threads_manage_reply\",\"profile\":\"alice\",\"user_id\":\"30000000000000017\"}",
+   "executed": false,
+   "reply": {
+    "id": "9100000000000002",
+    "username": "bob.example",
+    "media_type": "TEXT_POST",
+    "text": "Comment",
+    "timestamp": "2030-01-10T12:00:00+0000",
+    "permalink": "https://threads.example/9100000000000002"
+   },
+   "current_status": "NOT_HUSHED",
+   "effect": "Hides this reply and everything under it. It can be undone with unhide."
+  },
+  "threads delete": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "5eaf8e3b9cf720aac3b64989072b5e5558314a1c9853d7e906d2b2728e7bcb67",
+   "username": "alice.example",
+   "scope": "{\"arguments\":{\"post_id\":\"9100000000000001\"},\"operation\":\"threads_delete_post\",\"profile\":\"alice\",\"user_id\":\"30000000000000017\"}",
+   "executed": false,
+   "target": {
+    "id": "9100000000000001",
+    "media_type": "TEXT_POST",
+    "is_reply": false,
+    "text": "Mine",
+    "timestamp": "2030-01-10T12:00:00+0000",
+    "permalink": "https://threads.example/9100000000000001"
+   },
+   "warning": "Deleting is permanent and cannot be undone."
+  },
+  "facebook text and link": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "beb7866aa91bca6fa9713a579ff41894b7687408e26af802d03d76a3bce65ad8",
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"link_attachment\":\"https://example.com/\",\"text\":\"Hello\"},\"operation\":\"facebook_publish_post\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false
+  },
+  "facebook photos": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "a72513adcad175155bbcd062372e7ac34fe6c8587721e90222604f94668dda32",
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"media\":[{\"alt_text\":\"a\",\"type\":\"IMAGE\",\"url\":\"https://cdn.example.com/a.jpg\"},{\"alt_text\":\"b\",\"type\":\"IMAGE\",\"url\":\"https://cdn.example.com/b.jpg\"}],\"text\":\"Two\"},\"operation\":\"facebook_publish_post\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false
+  },
+  "facebook scheduled": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "f4db5c901d31811204a6398431450a157ec56b4ec98ad5cd2b4ff791ea00e437",
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"scheduled_publish_time\":1894284000,\"text\":\"Tomorrow\"},\"operation\":\"facebook_publish_post\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false,
+   "scheduled_for": "2030-01-10T14:00:00.000Z"
+  },
+  "facebook comment": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "f5233e6954ddaa4242b1f494519434e608bd7b0fed9b8b7bccb8c52fb6d14c31",
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"post_id\":\"40000000000000021_9300000000000001\",\"text\":\"New today\"},\"operation\":\"facebook_reply_to_comment\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false,
+   "post": {
+    "id": "40000000000000021_9300000000000001",
+    "message": "Bread",
+    "permalink_url": "https://facebook.example/40000000000000021_9300000000000001"
+   }
+  },
+  "facebook reply": {
+   "profile": "alice",
+   "locked": true,
+   "preview_id": "964412d93a455f5537be57c12f6d20f2196609f4bf405b32685dcf5fe1a6d01e",
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"comment_id\":\"9300000000000001_9300000000000003\",\"post_id\":\"40000000000000021_9300000000000001\",\"text\":\"Yes\"},\"operation\":\"facebook_reply_to_comment\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false,
+   "post": {
+    "id": "40000000000000021_9300000000000001",
+    "message": "Bread",
+    "permalink_url": "https://facebook.example/40000000000000021_9300000000000001"
+   },
+   "comment": {
+    "id": "9300000000000001_9300000000000003",
+    "message": "Is it fresh?",
+    "from": {
+     "id": "50000000000000031",
+     "name": "Name"
+    },
+    "created_time": "2030-01-10T12:00:00+0000",
+    "is_hidden": false,
+    "can_hide": true,
+    "can_comment": true
+   }
+  },
+  "facebook edit": {
+   "profile": "alice",
+   "locked": true,
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"post_id\":\"40000000000000021_9300000000000002\",\"text\":\"Sooner\"},\"operation\":\"facebook_edit_post\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false,
+   "preview_id": "666a95108b9619489075b615e1c0de4574eb65fb46c60ce1871e530f1a959a3e",
+   "target": {
+    "id": "40000000000000021_9300000000000002",
+    "message": "Soon",
+    "created_time": "2030-01-10T14:00:00+0000",
+    "permalink_url": "https://facebook.example/40000000000000021_9300000000000002",
+    "from": {
+     "id": "40000000000000021",
+     "name": "Name"
+    },
+    "application": {
+     "id": "6660001112223",
+     "name": "App"
+    },
+    "is_published": false,
+    "scheduled_publish_time": 1894284000
+   },
+   "new_text": "Sooner"
+  },
+  "facebook hide": {
+   "profile": "alice",
+   "locked": true,
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"action\":\"hide\",\"comment_id\":\"9300000000000001_9300000000000003\",\"post_id\":\"40000000000000021_9300000000000001\"},\"operation\":\"facebook_manage_comment\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false,
+   "preview_id": "6edf22eadafae03b27c26d76cd1f9d1021eafdd954fe67aac80c3280be69d335",
+   "comment": {
+    "id": "9300000000000001_9300000000000003",
+    "message": "Is it fresh?",
+    "from": {
+     "id": "50000000000000031",
+     "name": "Name"
+    },
+    "created_time": "2030-01-10T12:00:00+0000",
+    "is_hidden": false,
+    "can_hide": true,
+    "can_comment": true
+   },
+   "effect": "Only its author and their friends will still see this comment. It can be undone with unhide."
+  },
+  "facebook delete": {
+   "profile": "alice",
+   "locked": true,
+   "page_name": "Example Bakery",
+   "scope": "{\"arguments\":{\"post_id\":\"40000000000000021_9300000000000002\"},\"operation\":\"facebook_delete_post\",\"page_id\":\"40000000000000021\",\"profile\":\"alice\"}",
+   "executed": false,
+   "preview_id": "eaf02264e3c47139ba7dbe16818e6a8470337f65893983ae25b01cd1220c870c",
+   "target": {
+    "id": "40000000000000021_9300000000000002",
+    "message": "Soon",
+    "created_time": "2030-01-10T14:00:00+0000",
+    "permalink_url": "https://facebook.example/40000000000000021_9300000000000002",
+    "from": {
+     "id": "40000000000000021",
+     "name": "Name"
+    },
+    "application": {
+     "id": "6660001112223",
+     "name": "App"
+    },
+    "is_published": false,
+    "scheduled_publish_time": 1894284000
+   },
+   "warning": "Deleting is permanent and cannot be undone."
+  },
+  "facebook get_post": {
+   "profile": "alice",
+   "id": "40000000000000021_9300000000000002",
+   "message": "Soon",
+   "created_time": "2030-01-10T14:00:00+0000",
+   "permalink_url": "https://facebook.example/40000000000000021_9300000000000002",
+   "from": {
+    "id": "40000000000000021",
+    "name": "Name"
+   },
+   "application": {
+    "id": "6660001112223",
+    "name": "App"
+   },
+   "is_published": false,
+   "scheduled_publish_time": 1894284000
+  },
+  "facebook get_scheduled_posts": {
+   "profile": "alice",
+   "data": [
+    {
+     "id": "40000000000000021_9300000000000002",
+     "message": "Soon",
+     "created_time": "2030-01-10T14:00:00+0000",
+     "permalink_url": "https://facebook.example/40000000000000021_9300000000000002",
+     "from": {
+      "id": "40000000000000021",
+      "name": "Name"
+     },
+     "application": {
+      "id": "6660001112223",
+      "name": "App"
+     },
+     "is_published": false,
+     "scheduled_publish_time": 1894284000
+    }
+   ],
+   "count": 1,
+   "scanned": 1,
+   "has_more": false
+  }
+ },
+ "published": {
+  "profile": "alice",
+  "completed": true,
+  "confirmed_ids": [
+   "40000000000000021_9300000000000004"
+  ]
+ },
+ "uncertain": {
+  "profile": "alice",
+  "completed": false,
+  "confirmed_ids": [],
+  "error": "PUBLISH_UNCERTAIN",
+  "cause": {
+   "code": "REQUEST_FAILED",
+   "message": "No complete answer from Facebook (network error or timeout)."
+  },
+  "next_step": "It may or may not be on the Page. Repeat this exact call to look for it. It will not be sent again for 30 days. If a person has checked on Facebook that it is missing, it can be sent with a changed text."
+ },
+ "posts": [
+  {
+   "id": "40000000000000021_9300000000000001",
+   "from": "40000000000000021",
+   "message": "Bread",
+   "photos": [],
+   "app": "6660001112223",
+   "created": 1894276800000
+  },
+  {
+   "id": "40000000000000021_9300000000000002",
+   "from": "40000000000000021",
+   "message": "Soon",
+   "photos": [],
+   "app": "6660001112223",
+   "created": 1894276800000,
+   "scheduled": 1894284000
+  },
+  {
+   "id": "40000000000000021_9300000000000004",
+   "from": "40000000000000021",
+   "message": "Published",
+   "photos": [],
+   "app": "6660001112223",
+   "created": 1894276800000
+  },
+  {
+   "id": "40000000000000021_9300000000000005",
+   "from": "40000000000000021",
+   "message": "Tomorrow",
+   "photos": [],
+   "app": "6660001112223",
+   "created": 1894276800000,
+   "scheduled": 1894284000
+  }
+ ],
+ "tools": [
+  {
+   "name": "threads_get_profile",
+   "description": "Read the profile and token expiry of the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_posts",
+   "description": "List main posts, newest first, without reposts unless include_reposts is true, of the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "description": "Default 25",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "cursor": {
+      "description": "From the previous result. Keep all other arguments the same.",
+      "type": "string",
+      "maxLength": 8192
+     },
+     "since": {
+      "description": "Unix seconds",
+      "type": "integer",
+      "minimum": 1688540400,
+      "maximum": 4102444800
+     },
+     "until": {
+      "description": "Unix seconds",
+      "type": "integer",
+      "minimum": 1688540400,
+      "maximum": 4102444800
+     },
+     "search": {
+      "description": "Keeps posts of this page that contain the text",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     },
+     "include_reposts": {
+      "type": "boolean"
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_post",
+   "description": "Read one post or reply of the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$"
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_replies",
+   "description": "Read replies under a main post. scope=conversation includes nested replies. The post must belong to the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$"
+     },
+     "limit": {
+      "description": "Default 25",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "cursor": {
+      "description": "From the previous result. Keep all other arguments the same.",
+      "type": "string",
+      "maxLength": 8192
+     },
+     "reverse": {
+      "type": "boolean"
+     },
+     "scope": {
+      "description": "Default replies (top level)",
+      "type": "string",
+      "enum": [
+       "replies",
+       "conversation",
+       "pending_replies"
+      ]
+     },
+     "approval_status": {
+      "description": "Only with scope=pending_replies. Default both",
+      "type": "string",
+      "enum": [
+       "pending",
+       "ignored"
+      ]
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_my_replies",
+   "description": "List replies written by the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "description": "Default 25",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "cursor": {
+      "description": "From the previous result. Keep all other arguments the same.",
+      "type": "string",
+      "maxLength": 8192
+     },
+     "since": {
+      "description": "Unix seconds",
+      "type": "integer",
+      "minimum": 1688540400,
+      "maximum": 4102444800
+     },
+     "until": {
+      "description": "Unix seconds",
+      "type": "integer",
+      "minimum": 1688540400,
+      "maximum": 4102444800
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_publishing_limits",
+   "description": "Read how many posts, replies and deletions were used in 24 hours, and the totals, for the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "description": "Default all",
+      "type": "string",
+      "enum": [
+       "posts",
+       "replies",
+       "deletes",
+       "all"
+      ]
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_trending_topics",
+   "description": "Read trending topics of a country. For viewing only, through the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "country_code": {
+      "type": "string",
+      "enum": [
+       "BR",
+       "JP",
+       "TW",
+       "US",
+       "VN"
+      ]
+     }
+    },
+    "required": [
+     "country_code"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_post_insights",
+   "description": "Read metrics of one post of the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$"
+     },
+     "metrics": {
+      "minItems": 1,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "views",
+        "likes",
+        "replies",
+        "reposts",
+        "quotes",
+        "shares"
+       ]
+      }
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_get_account_insights",
+   "description": "Read account metrics. Demographics need a breakdown and 100 followers. For the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "since": {
+      "description": "Unix seconds",
+      "type": "integer",
+      "minimum": 1688540400,
+      "maximum": 4102444800
+     },
+     "until": {
+      "description": "Unix seconds",
+      "type": "integer",
+      "minimum": 1688540400,
+      "maximum": 4102444800
+     },
+     "metrics": {
+      "minItems": 1,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "views",
+        "likes",
+        "replies",
+        "reposts",
+        "quotes",
+        "clicks",
+        "followers_count",
+        "follower_demographics"
+       ]
+      }
+     },
+     "breakdown": {
+      "type": "string",
+      "enum": [
+       "country",
+       "city",
+       "age",
+       "gender"
+      ]
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_publish_post",
+   "description": "Preview, then publish, a post or thread as the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "parts": {
+      "minItems": 1,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "text": {
+         "description": "At most 500 characters. Each emoji counts as its UTF-8 bytes.",
+         "type": "string",
+         "minLength": 1
+        },
+        "media": {
+         "minItems": 1,
+         "maxItems": 20,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "enum": [
+             "IMAGE",
+             "VIDEO"
+            ]
+           },
+           "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Public HTTPS URL without query, credentials or port"
+           },
+           "alt_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+           }
+          },
+          "required": [
+           "type",
+           "url"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "reply_control": {
+         "type": "string",
+         "enum": [
+          "everyone",
+          "accounts_you_follow",
+          "mentioned_only",
+          "parent_post_author_only",
+          "followers_only"
+         ]
+        },
+        "enable_reply_approvals": {
+         "type": "boolean"
+        },
+        "is_made_with_ai": {
+         "type": "boolean"
+        },
+        "is_spoiler_media": {
+         "type": "boolean"
+        },
+        "is_ghost_post": {
+         "type": "boolean"
+        },
+        "topic_tag": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 50,
+         "pattern": "^[^.&]*$"
+        },
+        "link_attachment": {
+         "type": "string",
+         "maxLength": 2048
+        },
+        "allowlisted_country_codes": {
+         "minItems": 1,
+         "maxItems": 249,
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+         }
+        },
+        "poll_attachment": {
+         "type": "object",
+         "properties": {
+          "option_a": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          },
+          "option_b": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          },
+          "option_c": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          },
+          "option_d": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          }
+         },
+         "required": [
+          "option_a",
+          "option_b"
+         ],
+         "additionalProperties": false
+        },
+        "text_entities": {
+         "minItems": 1,
+         "maxItems": 10,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+           },
+           "length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+           },
+           "entity_type": {
+            "type": "string",
+            "enum": [
+             "SPOILER",
+             "spoiler"
+            ]
+           }
+          },
+          "required": [
+           "offset",
+           "length",
+           "entity_type"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "text_attachment": {
+         "type": "object",
+         "properties": {
+          "plaintext": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 10000
+          },
+          "link_attachment_url": {
+           "type": "string",
+           "maxLength": 2048
+          },
+          "text_with_styling_info": {
+           "minItems": 1,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+             },
+             "length": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+             },
+             "styling_info": {
+              "minItems": 1,
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "bold",
+                "italic",
+                "highlight",
+                "underline",
+                "strikethrough"
+               ]
+              }
+             }
+            },
+            "required": [
+             "offset",
+             "length",
+             "styling_info"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "plaintext"
+         ],
+         "additionalProperties": false
+        },
+        "gif_attachment": {
+         "type": "object",
+         "properties": {
+          "gif_id": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 256
+          },
+          "provider": {
+           "type": "string",
+           "const": "GIPHY"
+          }
+         },
+         "required": [
+          "gif_id",
+          "provider"
+         ],
+         "additionalProperties": false
+        },
+        "quote_post_id": {
+         "description": "A post of this account to quote",
+         "type": "string",
+         "pattern": "^[1-9][0-9]{0,24}$"
+        }
+       },
+       "additionalProperties": false
+      },
+      "description": "Posted in order. Each later part replies to the one before it."
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "parts"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_reply_to_post",
+   "description": "Preview, then send, a reply under a main post of the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$",
+      "description": "A main post of this account"
+     },
+     "reply_id": {
+      "description": "A reply under that post. Without it, the reply goes to the post itself.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$"
+     },
+     "parts": {
+      "minItems": 1,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "text": {
+         "description": "At most 500 characters. Each emoji counts as its UTF-8 bytes.",
+         "type": "string",
+         "minLength": 1
+        },
+        "media": {
+         "minItems": 1,
+         "maxItems": 20,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "type": {
+            "type": "string",
+            "enum": [
+             "IMAGE",
+             "VIDEO"
+            ]
+           },
+           "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Public HTTPS URL without query, credentials or port"
+           },
+           "alt_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+           }
+          },
+          "required": [
+           "type",
+           "url"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "reply_control": {
+         "type": "string",
+         "enum": [
+          "everyone",
+          "accounts_you_follow",
+          "mentioned_only",
+          "parent_post_author_only",
+          "followers_only"
+         ]
+        },
+        "enable_reply_approvals": {
+         "type": "boolean"
+        },
+        "is_made_with_ai": {
+         "type": "boolean"
+        },
+        "is_spoiler_media": {
+         "type": "boolean"
+        },
+        "is_ghost_post": {
+         "type": "boolean"
+        },
+        "topic_tag": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 50,
+         "pattern": "^[^.&]*$"
+        },
+        "link_attachment": {
+         "type": "string",
+         "maxLength": 2048
+        },
+        "allowlisted_country_codes": {
+         "minItems": 1,
+         "maxItems": 249,
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+         }
+        },
+        "poll_attachment": {
+         "type": "object",
+         "properties": {
+          "option_a": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          },
+          "option_b": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          },
+          "option_c": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          },
+          "option_d": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 25
+          }
+         },
+         "required": [
+          "option_a",
+          "option_b"
+         ],
+         "additionalProperties": false
+        },
+        "text_entities": {
+         "minItems": 1,
+         "maxItems": 10,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+           },
+           "length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+           },
+           "entity_type": {
+            "type": "string",
+            "enum": [
+             "SPOILER",
+             "spoiler"
+            ]
+           }
+          },
+          "required": [
+           "offset",
+           "length",
+           "entity_type"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "text_attachment": {
+         "type": "object",
+         "properties": {
+          "plaintext": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 10000
+          },
+          "link_attachment_url": {
+           "type": "string",
+           "maxLength": 2048
+          },
+          "text_with_styling_info": {
+           "minItems": 1,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+             },
+             "length": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+             },
+             "styling_info": {
+              "minItems": 1,
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "bold",
+                "italic",
+                "highlight",
+                "underline",
+                "strikethrough"
+               ]
+              }
+             }
+            },
+            "required": [
+             "offset",
+             "length",
+             "styling_info"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "plaintext"
+         ],
+         "additionalProperties": false
+        },
+        "gif_attachment": {
+         "type": "object",
+         "properties": {
+          "gif_id": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 256
+          },
+          "provider": {
+           "type": "string",
+           "const": "GIPHY"
+          }
+         },
+         "required": [
+          "gif_id",
+          "provider"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "additionalProperties": false
+      },
+      "description": "Posted in order. Each later part replies to the one before it."
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "post_id",
+     "parts"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_manage_reply",
+   "description": "Preview, then hide, unhide, approve or ignore, a reply under a main post of the Threads account of profile \"alice\" (user ID 30000000000000017).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$",
+      "description": "A main post of this account"
+     },
+     "reply_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$",
+      "description": "A reply under that post. Only top-level replies can be hidden."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "hide",
+       "unhide",
+       "approve",
+       "ignore"
+      ],
+      "description": "approve and ignore are for pending replies"
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "post_id",
+     "reply_id",
+     "action"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "threads_delete_post",
+   "description": "Preview, then permanently delete, one post or reply of the Threads account of profile \"alice\" (user ID 30000000000000017). Needs the threads_delete permission.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}$",
+      "description": "A post or reply of this account"
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_get_page",
+   "description": "Read name, followers and token expiry of the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_get_posts",
+   "description": "List published posts of the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "description": "Default 25",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "cursor": {
+      "description": "From the previous result. Keep all other arguments the same.",
+      "type": "string",
+      "maxLength": 8192
+     },
+     "search": {
+      "description": "Keeps posts of this page of results that contain the text",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_get_post",
+   "description": "Read one published or scheduled post of the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}_[1-9][0-9]{0,24}$"
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_get_scheduled_posts",
+   "description": "List posts that are scheduled but not yet published, of the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "description": "Default 25",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "cursor": {
+      "description": "From the previous result. Keep all other arguments the same.",
+      "type": "string",
+      "maxLength": 8192
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_get_comments",
+   "description": "Read comments under a post. scope=conversation includes replies to comments. The post must belong to the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}_[1-9][0-9]{0,24}$"
+     },
+     "limit": {
+      "description": "Default 25",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "cursor": {
+      "description": "From the previous result. Keep all other arguments the same.",
+      "type": "string",
+      "maxLength": 8192
+     },
+     "reverse": {
+      "description": "Newest first. Default oldest first",
+      "type": "boolean"
+     },
+     "scope": {
+      "description": "Default replies (top-level comments). conversation includes replies to comments",
+      "type": "string",
+      "enum": [
+       "replies",
+       "conversation"
+      ]
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_get_page_insights",
+   "description": "Read Page metrics. For the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "since": {
+      "description": "Unix seconds",
+      "type": "integer",
+      "minimum": 1075852800,
+      "maximum": 4102444800
+     },
+     "until": {
+      "description": "Unix seconds, at most 90 days after since",
+      "type": "integer",
+      "minimum": 1075852800,
+      "maximum": 4102444800
+     },
+     "period": {
+      "description": "Default day. page_follows only has day",
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "days_28"
+      ]
+     },
+     "metrics": {
+      "minItems": 1,
+      "maxItems": 9,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "page_media_view",
+        "page_total_media_view_unique",
+        "page_post_engagements",
+        "page_follows",
+        "page_daily_follows_unique",
+        "page_daily_unfollows_unique",
+        "page_views_total",
+        "page_total_actions",
+        "page_video_views"
+       ]
+      }
+     },
+     "breakdown": {
+      "description": "Only for page_media_view",
+      "type": "string",
+      "enum": [
+       "is_from_ads",
+       "is_from_followers"
+      ]
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_get_post_insights",
+   "description": "Read lifetime metrics of one published post of the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}_[1-9][0-9]{0,24}$"
+     },
+     "metrics": {
+      "minItems": 1,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "post_media_view",
+        "post_total_media_view_unique",
+        "post_clicks",
+        "post_clicks_by_type",
+        "post_reactions_by_type_total",
+        "post_video_views",
+        "post_video_avg_time_watched",
+        "post_video_view_time"
+       ]
+      }
+     },
+     "breakdown": {
+      "description": "Only for post_media_view",
+      "type": "string",
+      "enum": [
+       "is_from_ads",
+       "is_from_followers"
+      ]
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_publish_post",
+   "description": "Preview, then publish or schedule, a post with text, a link or photos as the Facebook Page of profile \"alice\" (Page ID 40000000000000021). While the Meta app is in development mode, only people with a role in the app see it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60000
+     },
+     "link_attachment": {
+      "description": "Shown as a link preview. Not together with media",
+      "type": "string",
+      "maxLength": 2048
+     },
+     "media": {
+      "minItems": 1,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "type": "string",
+         "const": "IMAGE"
+        },
+        "url": {
+         "type": "string",
+         "maxLength": 2048,
+         "description": "Public HTTPS URL without query, credentials or port. At most 10 MB"
+        },
+        "alt_text": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 1000
+        }
+       },
+       "required": [
+        "type",
+        "url"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "scheduled_publish_time": {
+      "description": "Unix seconds, 10 minutes to 30 days from now. Without it, the post is published at once",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_reply_to_comment",
+   "description": "Preview, then send, a reply to a comment, or a comment on a post, under a published post of the Facebook Page of profile \"alice\" (Page ID 40000000000000021). While the Meta app is in development mode, only people with a role in the app see it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}_[1-9][0-9]{0,24}$",
+      "description": "A published post of this Page"
+     },
+     "comment_id": {
+      "description": "A comment under that post. Without it, the Page comments on the post itself.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}(_[1-9][0-9]{0,24})?$"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "post_id",
+     "text"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_edit_post",
+   "description": "Preview, then replace, the text of one published or scheduled post of the Facebook Page of profile \"alice\" (Page ID 40000000000000021). Only for posts made with this Meta app.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}_[1-9][0-9]{0,24}$",
+      "description": "A published or scheduled post of this Page"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60000,
+      "description": "Replaces the whole text of the post"
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "post_id",
+     "text"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_manage_comment",
+   "description": "Preview, then hide, unhide or permanently delete, a comment under a post of the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}_[1-9][0-9]{0,24}$",
+      "description": "A post of this Page"
+     },
+     "comment_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}(_[1-9][0-9]{0,24})?$",
+      "description": "A comment or reply under that post"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "hide",
+       "unhide",
+       "delete"
+      ],
+      "description": "delete is permanent"
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "post_id",
+     "comment_id",
+     "action"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  },
+  {
+   "name": "facebook_delete_post",
+   "description": "Preview, then permanently delete, one published or scheduled post of the Facebook Page of profile \"alice\" (Page ID 40000000000000021).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "post_id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,24}_[1-9][0-9]{0,24}$",
+      "description": "A published or scheduled post of this Page"
+     },
+     "mode": {
+      "description": "Default preview, which sends nothing",
+      "type": "string",
+      "enum": [
+       "preview",
+       "execute"
+      ]
+     },
+     "preview_id": {
+      "description": "For execute: the preview_id returned for these exact arguments",
+      "type": "string",
+      "maxLength": 64
+     }
+    },
+    "required": [
+     "post_id"
+    ],
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": true
+   }
+  }
+ ]
+}
