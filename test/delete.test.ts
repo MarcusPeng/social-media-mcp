@@ -176,3 +176,22 @@ test("the 30-day duplicate rule still applies after a deletion", async (t) => {
   assert.equal((await app.write("publish_post", args)).body["error"], "DUPLICATE_ALREADY_PUBLISHED");
   assert.equal(fake.posts.size, 0);
 });
+
+test("the proof that an item is gone reads the list to its end", async (t) => {
+  const { fake, app } = await setup(t);
+  const target = fake.addPost(ALICE, "Target");
+  for (let n = 0; n < 150; n++) fake.addPost(ALICE, `Newer ${n}`);
+  const { preview_id } = (await app.call("delete_post", { post_id: target.id })).body;
+  const execute = () => app.call("delete_post", { post_id: target.id, mode: "execute", preview_id });
+  fake.before = (call) => (isDelete(call) ? "drop" : undefined);
+  await execute();
+  // Unreadable, but still on the second page of the list.
+  fake.before = ({ path }) => (path === `v1.0/${target.id}` ? FakeThreads.error(400, 100, "Does not exist or no permission", 33) : undefined);
+  assert.equal((await execute()).body["error"], "DELETE_UNCERTAIN");
+  // A list that never ends proves nothing.
+  fake.posts.delete(target.id);
+  fake.before = ({ path }) => (path === "v1.0/me/threads" ? { body: { data: [{ id: "1" }], paging: { cursors: { after: "same" } } } } : undefined);
+  assert.equal((await execute()).body["error"], "DELETE_UNCERTAIN");
+  fake.before = () => undefined;
+  assert.equal((await execute()).body["already_deleted"], true);
+});

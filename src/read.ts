@@ -85,6 +85,15 @@ export async function readPost(session: Session, postId: string): Promise<Json> 
   return row;
 }
 
+/** Reads a post or reply that this account wrote itself. `action` completes the message, as in "can be deleted". */
+export async function readOwnItem(session: Session, postId: string, action: string): Promise<Json> {
+  const row = await readPost(session, postId);
+  if (row["reposted_post"] !== undefined || row["media_type"] === "REPOST_FACADE") {
+    throw new ToolError("OUTSIDE_ACCOUNT_OR_INVALID_TARGET", `That is a repost. Only this account's own posts and replies can be ${action}.`);
+  }
+  return own(row, session);
+}
+
 export const getOwnPost = async (session: Session, postId: string): Promise<Json> => own(await readPost(session, postId), session);
 
 export async function getProfile(session: Session): Promise<Json> {
@@ -94,6 +103,31 @@ export async function getProfile(session: Session): Promise<Json> {
     token_expires_at: new Date(session.expiresAt).toISOString(),
     ...(session.warning ? { token_warning: session.warning } : {}),
   };
+}
+
+/**
+ * Looks for one item in a list, page by page. Returns false only if the list was read to its end without it,
+ * and undefined if the end was not reached.
+ */
+export async function findInList(session: Session, path: string, params: Params, itemId: string): Promise<Json | false | undefined> {
+  let after: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const body = await graph("GET", path, { ...params, limit: "100", after }, session.token);
+    const rows = rowsOf(body);
+    const found = rows.find((row) => idOf(row["id"]) === itemId);
+    if (found) return found;
+    const next = pagingOf(body).cursors["after"];
+    if (!rows.length) return false;
+    if (typeof next !== "string") return rows.length < 100 ? false : undefined;
+    if (next === after) return undefined;
+    after = next;
+  }
+  return undefined;
+}
+
+function pagingOf(body: Json): { links: Json; cursors: Json } {
+  const links = isObject(body["paging"]) ? body["paging"] : {};
+  return { links, cursors: isObject(links["cursors"]) ? links["cursors"] : {} };
 }
 
 /** Cursors carry the direction and a hash of account and filters, so they cannot be used on another query. */
@@ -114,19 +148,32 @@ async function readPage(
     }
     paging[direction] = value;
   }
-  const body = await graph("GET", path, { ...params, ...paging, limit: String(args.limit ?? 25) }, session.token);
+  const load = (page: Params, limit: number) => graph("GET", path, { ...params, ...page, limit: String(limit) }, session.token);
+  const body = await load(paging, args.limit ?? 25);
   const rows = rowsOf(body);
   const data = rows.map(convert).filter((row) => row !== undefined);
   const result: Json = { data, count: data.length, scanned: rows.length, has_more: false };
-  const links = isObject(body["paging"]) ? body["paging"] : {};
-  const cursors = isObject(links["cursors"]) ? links["cursors"] : {};
-  if (links["next"] && typeof cursors["after"] === "string" && cursors["after"] !== paging["after"]) {
+  const { links, cursors } = pagingOf(body);
+  /** Meta documents cursors but no next or previous link, and sends cursors on the last page too. So it is asked for one more item. */
+  const continues = async (direction: "after" | "before", link: string): Promise<boolean> => {
+    const value = cursors[direction];
+    if (typeof value !== "string" || value === paging[direction]) return false;
+    if (links[link]) return true;
+    if (!rows.length || (direction === "before" && !cursor)) return false;
+    if (paging[direction === "after" ? "before" : "after"]) return true; // the page this one was reached from
+    let neighbour: Json | undefined;
+    try {
+      [neighbour] = rowsOf(await load({ [direction]: value }, 1));
+    } catch {
+      return true; // the page itself was read, and following the cursor will tell
+    }
+    return neighbour !== undefined && !rows.some((row) => idOf(row["id"]) === idOf(neighbour["id"]));
+  };
+  if (await continues("after", "next")) {
     result["cursor"] = `after:${query}:${cursors["after"]}`;
     result["has_more"] = true;
   }
-  if (links["previous"] && typeof cursors["before"] === "string") {
-    result["previous_cursor"] = `before:${query}:${cursors["before"]}`;
-  }
+  if (await continues("before", "previous")) result["previous_cursor"] = `before:${query}:${cursors["before"]}`;
   return result;
 }
 

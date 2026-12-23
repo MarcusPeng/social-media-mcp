@@ -19,6 +19,10 @@ export interface FakePost {
   repliedTo?: string;
   at: number;
   repost?: boolean;
+  quotes?: string;
+  hidden?: string;
+  /** Set while a reply waits for approval or is ignored. Such replies are not in the public lists. */
+  approval?: "pending" | "ignored";
 }
 interface Container {
   id: string;
@@ -121,12 +125,30 @@ export class FakeThreads {
   /** Like Meta, names the owner of main posts only. */
   private row(post: FakePost, viewer: FakeUser) {
     return {
+      ...(post.quotes ? { is_quote_post: true, quoted_post: { id: post.quotes } } : { is_quote_post: false }),
+      ...(post.approval ? { reply_approval_status: post.approval } : {}), ...(post.root ? { hide_status: post.hidden ?? "NOT_HUSHED" } : {}),
       id: post.id, username: post.user.username, text: post.text, media_type: "TEXT_POST",
       timestamp: new Date(post.at).toISOString().replace(/\.\d+Z$/, "+0000"), permalink: `https://threads.example/${post.id}`,
       ...(post.repost ? { reposted_post: { id: "1" } } : {}), is_reply: post.root !== undefined,
       is_reply_owned_by_me: post.root !== undefined && post.user.id === viewer.id,
       ...(post.root ? { root_post: { id: post.root }, replied_to: { id: post.repliedTo } } : { owner: { id: post.user.id } }),
     };
+  }
+
+  /**
+   * As documented: cursors but never a next or previous link, also on the last page. An empty page has no paging block.
+   * A cursor names the item at the edge of the page.
+   */
+  private list(posts: FakePost[], params: URLSearchParams, viewer: FakeUser) {
+    const size = Number(params.get("limit") ?? 25);
+    const [after, before] = ["after", "before"].map((key) => posts.findIndex(({ id }) => `c${id}` === params.get(key)));
+    const start = params.has("before") ? Math.max(0, before! - size) : after! + 1;
+    const rows = posts.slice(start, params.has("before") ? before : start + size);
+    if (!rows.length) return { body: { data: [] } };
+    return { body: {
+      data: rows.map((post) => this.row(post, viewer)),
+      paging: { cursors: { before: `c${rows[0]!.id}`, after: `c${rows.at(-1)!.id}` } },
+    } };
   }
 
   private handle({ method, path, params }: Call, bearer: string | undefined): Exclude<Answer, undefined | "drop"> {
@@ -165,13 +187,7 @@ export class FakeThreads {
       const [since, until] = [Number(params.get("since") ?? 0) * 1000, Number(params.get("until") ?? Infinity) * 1000];
       const all = [...this.posts.values()].reverse().filter((post) =>
         post.user.id === user.id && (post.root !== undefined) === (endpoint === "me/replies") && post.at >= since && post.at <= until);
-      const start = Number(params.get("after") ?? 0);
-      const end = start + Number(params.get("limit"));
-      const more = end < all.length;
-      return { body: {
-        data: all.slice(start, end).map((post) => this.row(post, user)),
-        paging: { cursors: { after: String(end) }, ...(more ? { next: `https://graph.threads.com/x?access_token=${bearer}` } : {}) },
-      } };
+      return this.list(all, params, user);
     }
     if (endpoint === "me/threads") {
       const id = this.newId();
@@ -183,7 +199,10 @@ export class FakeThreads {
       if (!container || container.user.id !== user.id) return FakeThreads.error(400, 100, "Unknown container");
       if (!container.postId) {
         const parent = this.posts.get(container.params.get("reply_to_id") ?? "");
-        container.postId = this.addPost(user, container.params.get("text") ?? "", parent).id;
+        const post = this.addPost(user, container.params.get("text") ?? "", parent);
+        const quotes = container.params.get("quote_post_id");
+        if (quotes) post.quotes = quotes;
+        container.postId = post.id;
         container.status = "PUBLISHED";
       }
       return { body: { id: container.postId } };
@@ -201,9 +220,22 @@ export class FakeThreads {
       this.posts.delete(post.id);
       return { body: { success: true, deleted_id: post.id } };
     }
+    if (method === "POST") {
+      const root = this.posts.get(post.root ?? "");
+      if (root?.user.id !== user.id) return FakeThreads.error(400, 100, "Object does not exist", 33);
+      if (edge === "manage_reply" && post.repliedTo === root.id) post.hidden = params.get("hide") === "true" ? "HIDDEN" : "UNHUSHED";
+      else if (edge === "manage_pending_reply" && post.approval) {
+        if (params.get("approve") === "true") delete post.approval;
+        else post.approval = "ignored";
+      } else return FakeThreads.error(400, 100, "Not possible for this reply");
+      return { body: { success: true } };
+    }
     if (edge) {
-      const rows = [...this.posts.values()].filter((item) => item.root === post.id && (edge === "conversation" || item.repliedTo === post.id));
-      return { body: { data: rows.map((item) => this.row(item, user)) } };
+      const wanted = params.get("approval_status");
+      const rows = [...this.posts.values()].filter((item) => item.root === post.id && (edge === "pending_replies"
+        ? item.approval && (!wanted || item.approval === wanted)
+        : !item.approval && (edge === "conversation" || item.repliedTo === post.id)));
+      return this.list(rows, params, user);
     }
     return { body: this.row(post, user) };
   }

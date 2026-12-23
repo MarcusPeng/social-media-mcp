@@ -23,6 +23,16 @@ export class ApiError extends ToolError {
   }
 }
 
+/** What went wrong, in the form that write tools report. */
+export const causeOf = (error: unknown): Record<string, unknown> =>
+  error instanceof ToolError ? { code: error.code, message: error.message, ...error.details } : { code: "LOCAL_ERROR" };
+
+/** Meta uses the same answer for "does not exist" and "no permission", so this alone proves neither. */
+export const isMissing = (error: unknown): boolean => {
+  const meta = error instanceof ApiError ? (error.details["meta"] as Record<string, unknown> | undefined) : undefined;
+  return meta?.["code"] === 100 && meta["subcode"] === 33;
+};
+
 /** Remembers the real secrets so they can be removed from anything that leaves the process. */
 export class Secrets {
   private readonly values = new Set<string>();

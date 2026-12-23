@@ -14,7 +14,8 @@ test("the tools are the ten of this version", async (t) => {
   const { app } = await setup(t);
   const { tools } = await app.client.listTools();
   assert.deepEqual(tools.map(({ name }) => name).sort(), [
-    "delete_post", "get_account_insights", "get_post", "get_post_insights", "get_posts", "get_profile", "get_replies", "get_trending_topics", "publish_post", "reply_to_post",
+    "delete_post", "get_account_insights", "get_post", "get_post_insights", "get_posts", "get_profile", 
+    "get_replies", "get_trending_topics", "publish_post", "reply_to_post",
   ]);
   assert.ok(tools.every(({ inputSchema }) => inputSchema["additionalProperties"] === false));
   assert.deepEqual(tools.filter(({ annotations }) => !annotations?.readOnlyHint).map(({ name }) => name).sort(), ["delete_post", "publish_post", "reply_to_post"]);
@@ -45,6 +46,59 @@ test("pages can be followed to the end, and a cursor fits only its own query", a
   assert.ok(!first.text.includes(ALICE_TOKEN));
   assert.equal((await app.call("get_posts", { limit: 3, cursor: first.body["cursor"] })).body["error"], "CURSOR_EXPIRED_OR_QUERY_CHANGED");
   assert.deepEqual((await app.call("get_posts", { search: "POST 3" })).body["data"].map((post: any) => post.text), ["Post 3"]);
+});
+
+test("pages end where the list ends, also when the last page is full", async (t) => {
+  const { fake, app } = await setup(t);
+  const pages = async (tool: string, args: Record<string, unknown>) => {
+    const seen: string[][] = [];
+    for (let cursor: string | undefined, more = true; more; ) {
+      assert.ok(seen.length < 10, "endless");
+      const { body, isError } = await app.call(tool, { ...args, ...(cursor ? { cursor } : {}) });
+      assert.equal(isError, false);
+      seen.push(body["data"].map(({ text }: any) => text));
+      ({ cursor, has_more: more } = body as { cursor?: string; has_more: boolean });
+    }
+    return seen;
+  };
+  assert.deepEqual(await pages("get_posts", { limit: 2 }), [[]]);
+  const post = fake.addPost(ALICE, "1");
+  for (const text of ["2", "3", "4"]) fake.addPost(ALICE, text);
+  assert.deepEqual(await pages("get_posts", { limit: 2 }), [["4", "3"], ["2", "1"]]);
+  assert.deepEqual(await pages("get_posts", { limit: 1 }), [["4"], ["3"], ["2"], ["1"]]);
+  assert.deepEqual(await pages("get_posts", { limit: 4 }), [["4", "3", "2", "1"]]);
+  for (const text of ["a", "b"]) fake.addPost(ALICE, text, post);
+  assert.deepEqual(await pages("get_replies", { limit: 1, post_id: post.id }), [["a"], ["b"]]);
+});
+
+test("a page can be followed back, and the first page has no previous one", async (t) => {
+  const { fake, app } = await setup(t);
+  for (const text of ["1", "2", "3"]) fake.addPost(ALICE, text);
+  const first = (await app.call("get_posts", { limit: 1 })).body;
+  assert.equal(first["previous_cursor"], undefined);
+  const second = (await app.call("get_posts", { limit: 1, cursor: first["cursor"] })).body;
+  const back = (await app.call("get_posts", { limit: 1, cursor: second["previous_cursor"] })).body;
+  assert.equal(back["data"][0].text, "3");
+  assert.equal(back["previous_cursor"], undefined);
+  assert.equal(back["has_more"], true);
+});
+
+test("a list that repeats itself does not lead to endless pages", async (t) => {
+  const { fake, app } = await setup(t);
+  const row = { id: "1", username: ALICE.username, owner: { id: ALICE.id } };
+  let count = 0;
+  for (const cursor of [() => "same", () => `new${count++}`]) {
+    fake.before = ({ path }) => (path === "v1.0/me/threads" ? { body: { data: [row], paging: { cursors: { after: cursor() } } } } : undefined);
+    assert.equal((await app.call("get_posts", { limit: 1 })).body["has_more"], false);
+  }
+});
+
+test("a page is still returned if the look at the next one fails", async (t) => {
+  const { fake, app } = await setup(t);
+  fake.addPost(ALICE, "Mine");
+  fake.before = ({ params }) => (params.has("after") ? FakeThreads.error(500, 2, "Try later") : undefined);
+  const { body } = await app.call("get_posts");
+  assert.deepEqual([body["count"], body["has_more"]], [1, true]);
 });
 
 test("words that look like credentials do not break a page, and real secrets are removed", async (t) => {

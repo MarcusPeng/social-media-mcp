@@ -1,9 +1,9 @@
 import * as z from "zod/v4";
-import { graph, idOf, type Json, rowsOf } from "./api.ts";
-import { ApiError, ToolError } from "./errors.ts";
+import { graph, idOf, type Json } from "./api.ts";
+import { ApiError, causeOf, isMissing, ToolError } from "./errors.ts";
 import { id } from "./post.ts";
 import { canonical, type Context, control, verifyQuota } from "./publish.ts";
-import { own, readPost } from "./read.ts";
+import { findInList, readOwnItem } from "./read.ts";
 import { requireScopes, type Session, sha256 } from "./session.ts";
 import type { Receipt } from "./store.ts";
 
@@ -42,7 +42,7 @@ export async function deletePost(context: Context, open: () => Promise<Session>,
     executed: false,
   };
   try {
-    const { media_type, is_reply, text, timestamp, permalink } = await readTarget(session, postId);
+    const { media_type, is_reply, text, timestamp, permalink } = await readOwnItem(session, postId, "deleted");
     return { ...preview, target: { id: postId, media_type, is_reply, text, timestamp, permalink }, warning: PERMANENT };
   } catch (error) {
     if (!receipt || !isMissing(error)) throw error;
@@ -56,19 +56,6 @@ const alreadyDeleted = (receipt: Receipt) => ({
   recorded_at: new Date(receipt.updatedAt).toISOString(),
 });
 
-async function readTarget(session: Session, postId: string): Promise<Json> {
-  const row = await readPost(session, postId);
-  if (row["reposted_post"] !== undefined || row["media_type"] === "REPOST_FACADE") {
-    throw new ToolError("OUTSIDE_ACCOUNT_OR_INVALID_TARGET", "That is a repost. Only this account's own posts and replies can be deleted.");
-  }
-  return own(row, session);
-}
-
-/** Meta uses the same answer for "does not exist" and "no permission", so this alone does not prove a deletion. */
-const isMissing = (error: unknown): boolean =>
-  error instanceof ApiError && (error.details["meta"] as Json | undefined)?.["code"] === 100 &&
-  (error.details["meta"] as Json)["subcode"] === 33;
-
 const listFor = (target: Json) =>
   target["is_reply"] === true ? "me/replies" : target["ghost_post_status"] !== undefined ? "me/ghost_posts" : "me/threads";
 
@@ -76,11 +63,10 @@ const listFor = (target: Json) =>
 async function isListed(context: Context, session: Session, list: string, postId: string, postedAt: number): Promise<boolean | undefined> {
   const until = Math.min(postedAt + 60_000, context.clock.now());
   try {
-    const body = await graph("GET", list, {
-      fields: "id", limit: "100", since: String(Math.floor(postedAt / 1000) - 60), until: String(Math.floor(until / 1000)),
-    }, session.token);
-    if (rowsOf(body).some((row) => idOf(row["id"]) === postId)) return true;
-    return (body["paging"] as Json | undefined)?.["next"] ? undefined : false;
+    const found = await findInList(session, list, {
+      fields: "id", since: String(Math.floor(postedAt / 1000) - 60), until: String(Math.floor(until / 1000)),
+    }, postId);
+    return found === undefined ? undefined : found !== false;
   } catch {
     return undefined;
   }
@@ -97,7 +83,7 @@ async function execute(context: Context, session: Session, postId: string, previ
     completed: false,
     confirmed_ids: [],
     error: outcome === "failed" ? "DELETE_FAILED" : "DELETE_UNCERTAIN",
-    cause: error instanceof ToolError ? { code: error.code, message: error.message, ...error.details } : { code: "LOCAL_ERROR" },
+    cause: causeOf(error),
     next_step: outcome === "failed"
       ? "Threads refused, and the item was not deleted. Correct the cause, then repeat this exact call."
       : "The item may or may not be gone. Repeat this exact call to find out. If that does not settle it, look in the Threads app.",
@@ -108,7 +94,7 @@ async function execute(context: Context, session: Session, postId: string, previ
 
   let target: Json;
   try {
-    target = await readTarget(session, postId);
+    target = await readOwnItem(session, postId, "deleted");
   } catch (error) {
     if (!receipt) throw error;
     // Gone means: it cannot be read any more, and the list that showed it before the request no longer does.
