@@ -2,10 +2,11 @@ import * as z from "zod/v4";
 import { graph, idOf, isMissing, type Json } from "./api.ts";
 import { ApiError, causeOf, ToolError } from "../../errors.ts";
 import { id } from "./post.ts";
-import { canonical, type Context, control, verifyQuota } from "./publish.ts";
+import { type Context, verifyQuota } from "./publish.ts";
 import { findInList, readOwnItem } from "./read.ts";
-import { requireScopes, type Session, sha256 } from "./session.ts";
+import { requireScopes, type Session } from "./session.ts";
 import type { Receipt } from "../../store.ts";
+import { canonical, control, sha256 } from "../../write.ts";
 
 export const deleteSchema = z.strictObject({ post_id: id.describe("A post or reply of this account"), ...control });
 

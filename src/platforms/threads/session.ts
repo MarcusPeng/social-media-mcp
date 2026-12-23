@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
 import type { Clock } from "../../clock.ts";
 import { graph, idOf, isObject, request } from "./api.ts";
 import type { ThreadsConfig } from "./config.ts";
 import { ApiError, type Secrets, ToolError } from "../../errors.ts";
 import type { Credential, Store, TokenState } from "../../store.ts";
+import { sha256 } from "../../write.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -23,8 +23,6 @@ export interface Session {
 }
 
 type Identity = Pick<Session, "username" | "scopes"> & { issuedAt: number; expiresAt: number };
-
-export const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export function requireScopes(session: Session, ...scopes: string[]): void {
   const missing = ["threads_basic", ...scopes].filter((scope) => !session.scopes.includes(scope));

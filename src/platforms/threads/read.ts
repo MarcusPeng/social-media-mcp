@@ -1,9 +1,11 @@
 import * as z from "zod/v4";
 import type { Clock } from "../../clock.ts";
-import { graph, idOf, isObject, type Json, type Params, refOf, rowsOf } from "./api.ts";
+import { graph, idOf, type Json, type Params, refOf, rowsOf } from "./api.ts";
 import { ApiError, ToolError } from "../../errors.ts";
-import { id, normalized } from "./post.ts";
-import { requireScopes, type Session, sha256 } from "./session.ts";
+import { id } from "./post.ts";
+import { requireScopes, type Session } from "./session.ts";
+import { pagingOf, pick, queryHash, readCursor } from "../../paging.ts";
+import { normalized, sha256 } from "../../write.ts";
 
 const BASIC = "id,username,media_type,permalink,text,timestamp,has_replies,is_quote_post,media_product_type,media_url,shortcode,thumbnail_url,children,quoted_post,reposted_post,gif_url";
 const POSTS = `${BASIC},owner,alt_text,link_attachment_url,reply_audience,poll_attachment,topic_tag,is_spoiler_media,text_entities,text_attachment,allowlisted_country_codes,ghost_post_status,ghost_post_expiration_timestamp,is_verified,profile_picture_url`;
@@ -51,16 +53,6 @@ export const readSchemas = {
 type Args<K extends keyof typeof readSchemas> = z.infer<(typeof readSchemas)[K]>;
 
 const invalid = (message: string) => new ToolError("INVALID_ARGUMENTS", message);
-
-/** Copies the named fields and drops nested paging blocks, which contain the token. */
-function pick(row: Json, fields: string): Json {
-  const clean = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(clean);
-    if (!isObject(value)) return value;
-    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "paging").map(([key, inner]) => [key, clean(inner)]));
-  };
-  return Object.fromEntries(fields.split(",").filter((key) => row[key] !== undefined).map((key) => [key, clean(row[key])]));
-}
 
 function timeParams(args: { since?: number | undefined; until?: number | undefined }, clock: Clock): Params {
   const now = Math.floor(clock.now() / 1000);
@@ -129,12 +121,6 @@ export async function findInList(session: Session, path: string, params: Params,
   return undefined;
 }
 
-function pagingOf(body: Json): { links: Json; cursors: Json } {
-  const links = isObject(body["paging"]) ? body["paging"] : {};
-  return { links, cursors: isObject(links["cursors"]) ? links["cursors"] : {} };
-}
-
-/** Cursors carry the direction and a hash of account and filters, so they cannot be used on another query. */
 async function readPage(
   session: Session,
   path: string,
@@ -143,15 +129,8 @@ async function readPage(
   convert: (row: Json) => Json | undefined,
 ): Promise<Json> {
   const { cursor, ...filters } = args;
-  const query = sha256(JSON.stringify([session.userId, path, Object.entries(filters).sort()])).slice(0, 16);
-  const paging: Params = {};
-  if (cursor) {
-    const [, direction, hash, value] = /^(after|before):([0-9a-f]{16}):(.+)$/s.exec(cursor) ?? [];
-    if (!direction || hash !== query) {
-      throw new ToolError("CURSOR_EXPIRED_OR_QUERY_CHANGED", "This cursor belongs to a different query. Start again without it.");
-    }
-    paging[direction] = value;
-  }
+  const query = queryHash(session.userId, path, filters);
+  const paging = readCursor(cursor, query);
   const load = (page: Params, limit: number) => graph("GET", path, { ...params, ...page, limit: String(limit) }, session.token);
   const body = await load(paging, args.limit ?? 25);
   const rows = rowsOf(body);

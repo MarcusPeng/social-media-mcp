@@ -1,5 +1,6 @@
 import path from "node:path";
 import { badConfig } from "../../errors.ts";
+import { isFilledIn } from "../../fields.ts";
 
 export interface ThreadsConfig {
   profile: string;
@@ -17,19 +18,10 @@ export const THREADS_KEYS = [...REQUIRED, "THREADS_DAILY_REPLY_LIMIT", "THREADS_
 
 /** Undefined if no Threads field is filled in. `value` returns a field's text, or "" if it is empty. */
 export function readThreadsConfig(value: (key: string) => string, profile: string, profileDir: string): ThreadsConfig | undefined {
-  if (!THREADS_KEYS.some(value)) return undefined;
-  const missing = REQUIRED.filter((key) => !value(key));
-  if (missing.length) throw badConfig(`Threads is only partly filled in. Missing: ${missing.join(", ")}. To leave Threads out, empty all THREADS_ fields.`);
-
-  for (const key of ["THREADS_USER_ID", "THREADS_APP_ID"]) {
-    if (!/^[1-9][0-9]{0,24}$/.test(value(key))) throw badConfig(`${key} must be a number.`);
-  }
-  // The lower bounds also keep redaction from matching ordinary words.
-  for (const key of ["THREADS_APP_SECRET", "THREADS_ACCESS_TOKEN"]) {
-    if (!/^[^\s"'\\|]{16,}$/.test(value(key)) || value(key).startsWith("replace-with-")) {
-      throw badConfig(`${key} does not look like a real value.`);
-    }
-  }
+  const fields = {
+    all: THREADS_KEYS, required: REQUIRED, numbers: ["THREADS_USER_ID", "THREADS_APP_ID"], secrets: ["THREADS_APP_SECRET", "THREADS_ACCESS_TOKEN"],
+  };
+  if (!isFilledIn("Threads", "THREADS_", value, fields)) return undefined;
 
   const limit = value("THREADS_DAILY_REPLY_LIMIT");
   if (limit && !/^[1-9][0-9]{0,3}$/.test(limit)) {

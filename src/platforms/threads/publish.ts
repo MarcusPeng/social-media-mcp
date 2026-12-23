@@ -3,16 +3,13 @@ import type { Clock } from "../../clock.ts";
 import { graph, idOf, isMissing, isObject, type Json, type Params, refOf, rowsOf } from "./api.ts";
 import type { ThreadsConfig } from "./config.ts";
 import { ApiError, causeOf, ToolError } from "../../errors.ts";
-import { checkPart, id, mediaParams, normalized, optionParams, type Part, part, quotingPart } from "./post.ts";
+import { checkPart, id, mediaParams, optionParams, type Part, part, quotingPart } from "./post.ts";
 import { readOwnItem } from "./read.ts";
-import { requireScopes, type Session, sha256 } from "./session.ts";
+import { requireScopes, type Session } from "./session.ts";
 import type { PartState, Receipt, Store } from "../../store.ts";
+import { canonical, checkReadable, control, normalized, sha256 } from "../../write.ts";
 
 const partsOf = <S extends z.ZodType>(item: S) => z.array(item).min(1).max(12).describe("Posted in order. Each later part replies to the one before it.");
-export const control = {
-  mode: z.enum(["preview", "execute"]).optional().describe("Default preview, which sends nothing"),
-  preview_id: z.string().max(64).optional().describe("For execute: the preview_id returned for these exact arguments"),
-};
 
 export const writeSchemas = {
   publish_post: z.strictObject({ parts: partsOf(quotingPart), ...control }),
@@ -41,20 +38,12 @@ export interface Context {
 const MINUTE = 60_000;
 const DUPLICATE_WINDOW = 30 * 24 * 60 * MINUTE;
 const PUBLISH_LOCK_WAIT = 10_000;
-// Characters that make text display in a different order from how it is stored.
-const BIDI_CONTROL = /[\u202A-\u202E\u2066-\u2069]/;
 
 interface Plan {
   parts: Part[];
   previewId: string;
   fingerprint: string;
   scope: string;
-}
-
-/** JSON with sorted keys, so argument order does not change a hash. */
-export function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, inner: unknown) =>
-    isObject(inner) ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1))) : inner);
 }
 
 /** Checks the arguments and derives the two hashes: the exact request, and what counts as the same post. */
@@ -64,9 +53,7 @@ export function plan(config: ThreadsConfig, operation: Operation, args: WriteArg
     checkPart(item, { reply: index > 0 || operation === "reply_to_post", only: args.parts.length === 1 });
   }
   const scope = canonical({ profile: config.profile, user_id: config.userId, operation: `threads_${operation}`, arguments: content });
-  if (BIDI_CONTROL.test(scope)) {
-    throw new ToolError("INVALID_ARGUMENTS", "The content contains invisible text-direction characters.");
-  }
+  checkReadable(scope);
   const root = args.parts[0]!;
   const same = {
     operation,

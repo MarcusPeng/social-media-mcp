@@ -2,10 +2,11 @@ import * as z from "zod/v4";
 import { graph, isMissing, type Json, refOf } from "./api.ts";
 import { ApiError, causeOf, ToolError } from "../../errors.ts";
 import { id } from "./post.ts";
-import { canonical, type Context, control } from "./publish.ts";
+import type { Context } from "./publish.ts";
 import { findInList, readOwnItem, readPost, REPLIES } from "./read.ts";
-import { requireScopes, type Session, sha256 } from "./session.ts";
+import { requireScopes, type Session } from "./session.ts";
 import type { Receipt } from "../../store.ts";
+import { canonical, control, sha256 } from "../../write.ts";
 
 const ACTIONS = {
   hide: { wanted: ["HIDDEN"], effect: "Hides this reply and everything under it. It can be undone with unhide." },

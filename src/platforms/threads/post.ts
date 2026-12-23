@@ -1,6 +1,7 @@
 import * as z from "zod/v4";
 import type { Params } from "./api.ts";
 import { ToolError } from "../../errors.ts";
+import { checkLink, checkMedia } from "../../write.ts";
 
 export const id = z.string().regex(/^[1-9][0-9]{0,24}$/, "must be a numeric ID given as a string");
 
@@ -79,22 +80,6 @@ export function threadsLength(text: string): number {
 
 const invalid = (message: string) => new ToolError("INVALID_ARGUMENTS", message);
 
-const PRIVATE_HOST = /\.(local|localhost|internal|test|invalid|home|arpa|lan|onion)$/i;
-
-function checkMedia(url: string): void {
-  const match = /^https:\/\/([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,63})\/[A-Za-z0-9._~%/-]+$/.exec(url);
-  if (!match || PRIVATE_HOST.test(match[1]!) || url.includes("..")) {
-    throw invalid("Each media URL must be a public HTTPS address without query, fragment, credentials or port.");
-  }
-}
-
-function checkLink(link: string): void {
-  const url = URL.canParse(link) ? new URL(link) : undefined;
-  if (url?.protocol !== "https:" || !url.hostname.includes(".") || url.username || url.password || url.port) {
-    throw invalid("A link attachment must be a plain HTTPS URL.");
-  }
-}
-
 function checkSpans(spans: readonly { offset: number; length: number }[] | undefined, text: string): void {
   let end = 0;
   for (const { offset, length } of [...(spans ?? [])].sort((a, b) => a.offset - b.offset)) {
@@ -156,6 +141,3 @@ export function optionParams({ media: _media, allowlisted_country_codes: countri
   }
   return params;
 }
-
-/** For comparing texts regardless of case, spacing and character variants. */
-export const normalized = (text: string) => text.normalize("NFKC").toLowerCase().trim().split(/\s+/).join(" ");
