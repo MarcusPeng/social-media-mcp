@@ -1,12 +1,17 @@
 # social-media-mcp
 
-An MCP server that lets an agent use social media through **exactly one profile**. Today it supports the [Threads API](https://developers.facebook.com/documentation/threads). Instagram, Facebook and X are planned, but nothing has been built for them yet.
+An MCP server that lets an agent use social media through **exactly one profile**. It supports the [Threads API](https://developers.facebook.com/documentation/threads) and [Facebook Pages](https://developers.facebook.com/documentation/pages-api/overview). Instagram and X are planned, but nothing has been built for them yet.
+
+> **Facebook support has never been used on the real Facebook.** It follows Meta's documentation for Graph API v27.0 and was tested only against an imitation. Try it on a test Page first.
+>
+> **While your Meta app is in development mode, only people with a role in the app can see what it posts to Facebook.** The post succeeds and you can see it, but the public cannot. See [Who can see Facebook posts](#who-can-see-facebook-posts).
 
 - A profile is one env file, chosen when the server starts. It may hold accounts on several platforms, and only the platforms filled in there offer tools.
 - Several agents can use different profiles by each starting their own server. No tool can choose, switch or list profiles.
 - Writing tools only preview, unless they are called again with the matching `preview_id`.
 - A lost answer from the platform does not lead to a second post. Repeating the same call finds out what happened.
-- Runs on Node.js 24.12 or newer, or in Docker. The automated tests pass on macOS, Linux and Windows, but real use so far was only on macOS.
+- If one platform fails, for example because its token expired, the tools of the others keep working.
+- Runs on Node.js 24.12 or newer, or in Docker. Real use so far was only on macOS.
 
 This is an unofficial, independent project. It is not affiliated with, made by or endorsed by Meta. You need your own Meta app.
 
@@ -28,13 +33,28 @@ Every tool name starts with its platform.
 | `threads_manage_reply` | Hide, unhide, approve or ignore a reply under one of its main posts |
 | `threads_delete_post` | Permanently delete one of the account's own posts or replies |
 
+| Tool | What it does |
+|---|---|
+| `facebook_get_page` | The Page, its followers and the token's end date |
+| `facebook_get_posts`, `facebook_get_post` | The Page's own published posts. `facebook_get_post` also reads scheduled ones |
+| `facebook_get_scheduled_posts` | Posts that wait for their time |
+| `facebook_get_comments` | Comments under one of its posts, with `scope: "conversation"` also the replies to them |
+| `facebook_get_page_insights`, `facebook_get_post_insights` | Metrics |
+| `facebook_publish_post` | Publish or schedule text, with a link or up to 10 photos |
+| `facebook_reply_to_comment` | Reply to a comment, or comment on the Page's own post |
+| `facebook_edit_post` | Replace the text of a published or scheduled post |
+| `facebook_manage_comment` | Hide, unhide or permanently delete a comment |
+| `facebook_delete_post` | Permanently delete a published or scheduled post |
+
+Videos, Reels, Stories, Messenger, ads, groups, events, mentions and other people's Pages are not supported.
+
 Lists return `has_more` and a `cursor` for the next page. If Threads does not link to a next page, the server looks for one more item, which takes an extra request. A `cursor` works only with the same other arguments.
 
 ## Setup
 
-For Threads, each account needs the first two steps.
+First get the credentials of each platform you want, then write the env file.
 
-### 1. Create a Meta app
+### Threads: create a Meta app
 
 1. In the [App Dashboard](https://developers.facebook.com/apps), create an app with the [Threads use case](https://developers.facebook.com/documentation/threads/get-started/create-an-app).
 2. Add the permissions `threads_basic`, `threads_content_publish`, `threads_manage_insights`, `threads_manage_replies` and `threads_read_replies`. Add `threads_delete` only if the account should be able to use `threads_delete_post`. Everything else works without it.
@@ -44,7 +64,7 @@ For Threads, each account needs the first two steps.
 
 An app that only serves its own testers needs no App Review for these permissions. One app can serve several accounts.
 
-### 2. Get an access token
+### Threads: get an access token
 
 Meta documents the [Graph API Explorer](https://developers.facebook.com/tools/explorer/) as a way to generate tokens while testing.
 
@@ -54,7 +74,56 @@ Meta documents the [Graph API Explorer](https://developers.facebook.com/tools/ex
 
 Labels in Meta's tool can change. The token may be valid for only one hour. In that case start the server or run `check` within the hour, and it is exchanged for a 60-day token automatically.
 
-### 3. Write one env file per profile
+### Facebook: create a Meta app
+
+1. In the [App Dashboard](https://developers.facebook.com/apps), [create an app](https://developers.facebook.com/documentation/pages-api/create-an-app) with the use case **Manage everything on your Page**.
+2. Add these permissions to the use case:
+
+| Permission | Needed for |
+|---|---|
+| `pages_show_list` | Getting the Page token |
+| `pages_read_engagement` | Every tool |
+| `pages_read_user_content` | Reading, answering and managing comments |
+| `pages_manage_posts` | Publishing, editing and deleting posts |
+| `pages_manage_engagement` | Writing, hiding and deleting comments |
+| `read_insights` | Metrics |
+
+3. Under **App settings > Basic**, note the **App ID** and **App secret**. They differ from those of Threads.
+4. The person who makes the token needs a role in the app (**App roles > Roles**) and full control of the Page, or at least the tasks for content, comments and insights.
+
+### Facebook: get a Page access token
+
+The server needs the token of the Page, not of a person. A Page token made from a **long-lived** user token has no end date. The user token is needed only for these steps, so do not put it in the env file.
+
+1. In the [Graph API Explorer](https://developers.facebook.com/tools/explorer/), select your app and a user token, add the permissions above and generate the token. When Facebook asks, choose only the Page this profile is for.
+2. [Exchange it](https://developers.facebook.com/documentation/facebook-login/guides/access-tokens/get-long-lived) for a long-lived user token. This asks for the three values, so that they do not get into your shell history:
+
+```sh
+printf 'App ID: ';     read -r  APP_ID
+printf 'App secret: '; read -rs APP_SECRET; echo
+printf 'User token: '; read -rs USER_TOKEN; echo
+printf 'url = "https://graph.facebook.com/v27.0/oauth/access_token?grant_type=fb_exchange_token&client_id=%s&client_secret=%s&fb_exchange_token=%s"\n' \
+  "$APP_ID" "$APP_SECRET" "$USER_TOKEN" | curl -sK -
+```
+
+3. Put the `access_token` from the answer into the Explorer's token field and request `me/accounts?fields=id,name,access_token`.
+4. Find your Page by its name. Its `id` is `FACEBOOK_PAGE_ID`, and its `access_token` is `FACEBOOK_PAGE_ACCESS_TOKEN`.
+5. After writing the env file, run `check`. It must show your Page and `expires      no end date`. If it shows a date, the user token was not a long-lived one.
+
+Labels in Meta's tools can change.
+
+### Who can see Facebook posts
+
+New Meta apps start in development mode. Meta [says](https://developers.facebook.com/documentation/development/build-and-test/app-modes) that posts made in this mode "can only be seen by role users", and that they become visible to others once the app is switched to Live. So:
+
+- For tests, development mode is enough, and no App Review is needed for a Page of someone with a role in the app.
+- For posts the public should see, the app must be Live (**Publish** in the App Dashboard). For that Meta wants an app icon, a privacy policy URL and data deletion instructions.
+- **Switching to Live also makes the earlier test posts visible.** Delete them first.
+- Meta's pages disagree on whether a Live app that is used only by people with a role in it needs App Review. The page on [access levels](https://developers.facebook.com/docs/graph-api/overview/access-levels) says Standard Access is enough, which is granted automatically. The [Pages overview](https://developers.facebook.com/documentation/pages-api/overview#app-review) says that all Page permissions need App Review once the app is live. This was not tried. After switching, run `check` and look at a post while signed out of Facebook.
+
+The server cannot see the app's mode, so its results do not tell whether the public can see a post.
+
+### Write one env file per profile
 
 ```sh
 npm ci
@@ -72,7 +141,7 @@ node src/main.ts check --env .env.alice
 
 This shows the profile and, for each platform, the account, token expiry and permissions, and never the token itself.
 
-### 4. Add the server to your agents
+### Add the server to your agents
 
 Give each agent the entry of its own profile, in its own configuration. For clients that use JSON:
 
@@ -110,12 +179,17 @@ Publishing media can take several minutes, so allow long tool calls if your clie
 | `THREADS_ACCESS_TOKEN` | Required for Threads. The user access token |
 | `THREADS_DAILY_REPLY_LIMIT` | Optional. Most `threads_reply_to_post` calls per day |
 | `THREADS_TIME_ZONE` | Optional. Decides when that day starts, for example `Europe/Paris`. Default UTC |
+| `FACEBOOK_PAGE_ID` | Required for Facebook. The numeric Page ID. A token of a person or another Page is refused |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Required for Facebook. The app that made the token. The secret is used to check the token and to sign requests |
+| `FACEBOOK_PAGE_ACCESS_TOKEN` | Required for Facebook. The Page access token |
 
 `--env` is required. There is no default profile, and the server does not look for a `.env` file. If one of these variables is already set in the process environment with a different value, the server refuses to start.
 
 ## State and token renewal
 
-State is kept in `data/<profile>/<platform>/`, for example `data/alice/threads/`, next to the env file, or under the folder given with `--data`. It holds the renewed token and a record of what was published. The env file is never changed.
+State is kept in `data/<profile>/<platform>/`, for example `data/alice/threads/`, next to the env file, or under the folder given with `--data`. It holds a record of what was published and, for Threads, the renewed token. The env file is never changed.
+
+For Threads:
 
 - The server renews the token during normal use, 45 days after it was issued or 15 days before it expires.
 - An account that may stay unused for weeks should have a scheduled `node src/main.ts renew --env .env.alice`, for example daily. It does nothing until renewal is due.
@@ -123,9 +197,11 @@ State is kept in `data/<profile>/<platform>/`, for example `data/alice/threads/`
 - A new token in the env file replaces the stored one at the next start. Restart every server that uses the account.
 - Meta's permission grant lasts 90 days. Renewal extends it only for public profiles. A private profile must grant access again.
 
+For Facebook, nothing is renewed and the token is never copied into the state folder. A Page token without an end date still stops working when the person who made it changes their password, removes the app or loses their role on the Page, or when Facebook ends their sessions for security reasons. Then the tools return `TOKEN_REJECTED`. Make a new token, put it in the env file and restart. Meta also limits the access of many permissions to 90 days after the person last used the app, but [lists](https://developers.facebook.com/documentation/facebook-login/auth-vs-data) the Page permissions used here as exceptions. `check` shows the date Meta reports.
+
 Several servers may share one profile on the same computer. They use file locks, which the operating system releases if a process dies. **The locks are not reliable on network drives, or between a container and its host through a bind mount**, especially with Docker Desktop. There, run one server per profile. Containers on the same host that share a named volume are fine.
 
-## Publishing
+## Publishing on Threads
 
 1. Call `threads_publish_post` or `threads_reply_to_post` without `mode`. Nothing is sent. The result shows the profile, the account's username, the full request and a `preview_id`.
 2. Repeat the same arguments with `mode: "execute"` and that `preview_id`.
@@ -144,7 +220,7 @@ Text may have 500 characters. Like Threads, the server counts each emoji as its 
 
 To quote, give a part of `threads_publish_post` a `quote_post_id`. Only the account's own posts and replies can be quoted. The preview shows the quoted post under `quoted_posts`.
 
-## Managing replies
+## Managing replies on Threads
 
 `threads_manage_reply` takes the `post_id` of a main post, the `reply_id` and an `action`, and works in the same two steps. The preview shows the reply and its current status.
 
@@ -153,7 +229,7 @@ To quote, give a part of `threads_publish_post` a `quote_post_id`. Only the acco
 
 Every change needs a new preview, so an old one cannot undo a newer change. After `MANAGE_UNCERTAIN`, repeat the same call: the server reads the status and sends the request again only if it is needed. This tool needs `threads_read_replies` and `threads_manage_replies`.
 
-## Deleting
+## Deleting on Threads
 
 `threads_delete_post` takes a `post_id` and works in the same two steps. The preview shows the text, type, time and link of what would be deleted. **Deleting is permanent.** Reposts and other people's posts are refused. Threads allows 100 deletions in 24 hours.
 
@@ -166,6 +242,26 @@ Every change needs a new preview, so an old one cannot undo a newer change. Afte
 Threads gives the same error for a deleted item and for one the token may not see. After a lost answer, the server therefore also checks that the account's own list of posts or replies no longer shows the item. For replies this needs `threads_read_replies`. If the server cannot be sure, it says so, and you can look in the Threads app.
 
 The 30-day duplicate rule still applies after a deletion: the same opening cannot be published again to the same target until the 30 days are over.
+
+## Writing on Facebook
+
+All five writing tools work in the same two steps: preview, then the same arguments with `mode: "execute"` and the `preview_id`.
+
+**Publishing.** `facebook_publish_post` takes `text`, a `link_attachment` or up to 10 photos as `media`, and an optional `scheduled_publish_time` in Unix seconds, 10 minutes to 30 days ahead. A link preview and photos cannot be combined. Photos must be at a public HTTPS address without a query string and have at most 10 MB. They are uploaded unpublished and then attached to one post, so a failed call leaves no visible photos. Meta deletes unused ones after about a day.
+
+**Lost answers.** The same result names as for Threads apply. After `PUBLISH_UNCERTAIN`, repeat the same call. The server then looks through the published and scheduled posts, or the comments. It reports success only if exactly one item matches in text, time and app, photo or scheduled time. Otherwise the call stays uncertain, **nothing is sent again** for 30 days, and `similar_ids` names items worth a look. If you have checked on Facebook that the post is missing, publish it with a changed text.
+
+**Duplicates.** The same content is refused with `DUPLICATE_ALREADY_PUBLISHED` for 30 days, also with another scheduled time and also after a deletion.
+
+**Editing.** The preview shows the current and the new text. If the post was changed since the preview, the call is refused. Meta lets an app edit only posts that were made with it.
+
+**Comments.** `facebook_manage_comment` takes the `post_id`, the `comment_id` and an `action`. A hidden comment stays visible to its author and their friends. The Page's own comments can be deleted, but not hidden.
+
+**Deleting is permanent.** The preview shows the post or comment. After `DELETE_UNCERTAIN` or another `_UNCERTAIN` result, repeat the same call to find out.
+
+**Metrics.** Meta has retired most reach and impression metrics. The tools offer only the ones it still documents, and `unavailable_metrics` names those without data. Meta has Page metrics only for Pages with at least 100 likes, for at most 90 days per request.
+
+**Limits.** Meta allows a Page 4,800 calls per day for each person who engaged with it, so a new test Page can reach the limit quickly. The error is then `RATE_LIMITED`, with `retry_after_minutes` if Meta gives a time. Meta's lists show about 600 posts per year.
 
 ## Docker
 
@@ -187,7 +283,11 @@ Always name a volume for `/data`. Without it, renewed tokens and publishing reco
 
 ## What was tested
 
-The automated tests use an imitation of Threads and cover every tool. In December 2026, these were also tried on the real Threads, on macOS with one account and few posts:
+The automated tests use imitations of Threads and Facebook and cover every tool.
+
+### Threads
+
+In December 2026, these were also tried on the real Threads, on macOS with one account and few posts:
 
 | Tried on the real Threads | Result |
 |---|---|
@@ -208,7 +308,20 @@ Not yet tried on the real Threads:
 - recovery after a lost answer, and token renewal
 - long lists and high usage
 
-On Linux and Windows, only the automated tests were run. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux, starts, and refuses to run without settings, but was not used with a real account.
+### Facebook
+
+**Nothing has been tried on the real Facebook yet.** Meta's documentation leaves these points open or contradicts itself:
+
+- whether publishing, scheduling and `facebook_delete_post` work for every Page and app. One page of the documentation describes deleting, another says only selected developers can do it, and an old changelog says scheduling is not available on the new Pages experience
+- whether posts of a Live app without App Review are public
+- which fields the lists really return. The search after a lost answer needs `from` and, for posts without photos, `application`. If they are missing, the result stays uncertain and nothing is sent twice
+- the `is_hidden` and `can_hide` fields of comments, which the current reference does not list
+- a post with exactly one photo, alt text, and scheduled posts with photos
+- the metrics, and which end dates Meta reports for Page tokens
+
+### Other systems
+
+The Facebook part was developed and tested only on macOS. For the rest, on Linux and Windows, only the automated tests were run. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux, starts, and refuses to run without settings, but was not used with a real account.
 
 ## Security
 
@@ -220,10 +333,10 @@ The server cannot protect against:
 
 - an agent with shell access that reads an env file or starts a server for another profile,
 - an agent that previews and publishes something you would not have approved,
-- instructions hidden in posts and replies that the agent reads,
+- instructions hidden in posts, replies and comments that the agent reads,
 - posts made by hand or by other tools, which its duplicate check does not see.
 
-If a token leaks, remove the app under **Website permissions** in the account's Threads settings. If the app secret leaks, reset it in the App Dashboard.
+If a Threads token leaks, remove the app under **Website permissions** in the account's Threads settings. If a Facebook Page token leaks, remove the app in the Facebook settings of the person who made it (**Business integrations** or **Apps and websites**). If the app secret leaks, reset it in the App Dashboard.
 
 ## Development
 
@@ -235,7 +348,7 @@ npm run build
 npm run check:package
 ```
 
-Tests use an in-memory Threads and never contact the real one. Node.js runs the TypeScript source directly. `dist/` is only needed for an npm package.
+Tests use an in-memory Threads and Facebook and never contact the real ones. Node.js runs the TypeScript source directly. `dist/` is only needed for an npm package.
 
 ## License
 
