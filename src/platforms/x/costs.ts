@@ -2,8 +2,10 @@ import type { Json } from "../../meta.ts";
 
 /**
  * US dollars per item, read on 2026-12-24 at https://docs.x.com/x-api/getting-started/pricing
- * The page names no price for uploads and is unclear about deleting a post:
+ * The page does not say everything:
  * - X staff wrote on 2026-08-31 that each upload counts as creating a post (https://devcommunity.x.com/t/274646).
+ * - They announced on 2026-10-23 that items added by expansions are billed too, media at 0.005 (https://devcommunity.x.com/t/279110).
+ * - They wrote on 2026-08-15 that users/me is free (https://devcommunity.x.com/t/273290). The list price is used.
  * - A deletion could be "Interaction: Delete" or the cheaper "Content: Manage". The higher price is used.
  */
 const PRICES = {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DANA, ERIN, FakeX } from "./fake-x.ts";
+import { DANA, ERIN, FakeX, forbidden, NO_CREDITS, TOO_MANY } from "./fake-x.ts";
 import { setup } from "./helpers.ts";
 
 test("the account shows its login without tokens", async (t) => {
@@ -49,6 +49,17 @@ test("mentions name their authors only if asked, since that costs more", async (
   assert.equal(fake.calls.filter(({ path }) => path === "users/me").length, 0);
 });
 
+test("media are counted, and described only if asked, since that costs more", async (t) => {
+  const { fake, app } = await setup(t);
+  const post = fake.addPost("Look", { media: ["7", "8"] });
+  const read = async (args: Record<string, unknown> = {}) => [
+    (await app.call("x_get_post", { post_id: post.id, ...args })).body, (await app.call("x_get_posts", args)).body["data"][0],
+  ];
+  for (const { text, media_count, media } of await read()) assert.deepEqual([text, media_count, media], ["Look", 2, undefined]);
+  assert.ok(fake.calls.every(({ query }) => !query.has("expansions")));
+  for (const { media } of await read({ include_media: true })) assert.deepEqual(media[0], { type: "photo", url: "https://pbs.example/7" });
+});
+
 test("only own posts can be read", async (t) => {
   const { fake, app } = await setup(t);
   const [mine, other] = [fake.addPost("Mine"), fake.addPost("Not mine", { author: ERIN.id })];
@@ -71,8 +82,8 @@ test("both spellings of X's documentation are understood", async (t) => {
 test("errors of X say what to do, and nothing is sent twice", async (t) => {
   const { fake, app } = await setup(t);
   for (const [answer, code] of [
-    [FakeX.problem(402, "credits-depleted", "none"), "CREDITS_DEPLETED"], [FakeX.problem(403, "spend-cap-reached", "cap"), "SPENDING_LIMIT_REACHED"],
-    [FakeX.problem(429, "rate-limit", "slow", { retry_after: 60 }), "RATE_LIMITED"], [FakeX.problem(403, "missing-scopes", "x", { missing_scopes: ["tweet.read"] }), "MISSING_PERMISSIONS"],
+    [NO_CREDITS, "CREDITS_DEPLETED"], [FakeX.problem(403, "spend-cap-reached", "cap"), "SPENDING_LIMIT_REACHED"],
+    [TOO_MANY, "RATE_LIMITED"], [forbidden("Forbidden"), "X_REJECTED_THE_REQUEST"], [FakeX.problem(403, "missing-scopes", "x", { missing_scopes: ["tweet.read"] }), "MISSING_PERMISSIONS"],
     [{ status: 401, body: { title: "Unauthorized" } }, "TOKEN_REJECTED"], [{ status: 502, body: "<html>" }, "X_SERVER_ERROR"],
     [{ status: 302, body: "" }, "UNEXPECTED_X_RESPONSE"], [{ body: "[]" }, "UNEXPECTED_X_RESPONSE"], ["drop", "REQUEST_FAILED"], ["refuse", "X_NOT_REACHED"],
   ] as const) {

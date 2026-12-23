@@ -11,6 +11,7 @@ export const id = z.string().regex(/^[0-9]{1,19}$/);
 const seconds = z.int().min(1_288_834_975).max(4_102_444_800);
 const page = {
   limit: z.int().min(5).max(100).optional().describe("Default 10. X bills every returned post"),
+  include_media: z.boolean().optional().describe("Adds type, address and alt text of images and videos. X bills every one"),
   cursor: z.string().max(8192).optional().describe("From the previous result. Keep all other arguments the same."),
   since: seconds.optional().describe("Unix seconds"),
   until: seconds.optional().describe("Unix seconds"),
@@ -23,7 +24,7 @@ export const readSchemas = {
     include_replies: z.boolean().optional().describe("Also the later parts of threads, which are replies"),
     include_reposts: z.boolean().optional(),
   }),
-  get_post: z.strictObject({ post_id: id }),
+  get_post: z.strictObject({ post_id: id, include_media: page.include_media }),
   get_mentions: z.strictObject({ ...page, include_authors: z.boolean().optional().describe("Adds the name of each author. X bills every account") }),
 };
 type Args<K extends keyof typeof readSchemas> = z.infer<(typeof readSchemas)[K]>;
@@ -31,9 +32,17 @@ type Args<K extends keyof typeof readSchemas> = z.infer<(typeof readSchemas)[K]>
 // The guides of X use these names. Its OpenAPI file says post.fields, referenced_posts and note_post, so both are understood in answers.
 const FIELDS: Params = {
   "tweet.fields": "attachments,author_id,conversation_id,created_at,entities,in_reply_to_user_id,note_tweet,referenced_tweets",
-  expansions: "attachments.media_keys",
-  "media.fields": "alt_text,type,url",
 };
+interface Include {
+  include_media?: boolean | undefined;
+  include_authors?: boolean | undefined;
+}
+/** Whatever an expansion adds to the answer is billed, so nothing is expanded unless asked for. */
+const expand = ({ include_media: media, include_authors: authors }: Include): Params => ({
+  expansions: [...(media ? ["attachments.media_keys"] : []), ...(authors ? ["author_id"] : [])].join(",") || undefined,
+  ...(media ? { "media.fields": "alt_text,type,url" } : {}),
+  ...(authors ? { "user.fields": "name,username" } : {}),
+});
 
 const objects = (value: unknown): Json[] => (Array.isArray(value) ? value.filter(isObject) : []);
 const inside = (value: unknown, key: string): unknown => (isObject(value) ? value[key] : undefined);
@@ -70,14 +79,15 @@ export function shape(row: Json, includes: unknown): Json {
     text: textOf(row),
     ...pick(row, "created_at,conversation_id"),
     ...(references(row).length ? { references: references(row).map((item) => pick(item, "type,id")) } : {}),
+    ...(keys.length ? { media_count: keys.length } : {}),
     ...(media.length ? { media } : {}),
     url: `https://x.com/i/web/status/${row["id"]}`,
   };
 }
 
 /** Reads a post and fails unless this account is its author. */
-export async function readOwn(session: Session, postId: string): Promise<{ row: Json; post: Json; isRepost: boolean }> {
-  const body = await request("GET", `tweets/${postId}`, session.authorization, { query: FIELDS });
+export async function readOwn(session: Session, postId: string, include: Include = {}): Promise<{ row: Json; post: Json; isRepost: boolean }> {
+  const body = await request("GET", `tweets/${postId}`, session.authorization, { query: { ...FIELDS, ...expand(include) } });
   const row = dataOf(body);
   if (row["id"] !== postId) throw invalid("a different post");
   if (row["author_id"] !== session.userId) throw new ToolError("OUTSIDE_ACCOUNT_OR_INVALID_TARGET", "That post does not belong to this account.");
@@ -102,7 +112,8 @@ export async function ownPostsBetween(session: Session, since: number, until: nu
 
 /** Reads exactly one page, because every returned post costs money. */
 async function readPage(
-  session: Session, path: string, params: Params, args: { limit?: number | undefined; cursor?: string | undefined; since?: number | undefined; until?: number | undefined },
+  session: Session, path: string, params: Params,
+  args: Include & { limit?: number | undefined; cursor?: string | undefined; since?: number | undefined; until?: number | undefined },
   clock: Clock, check: (row: Json) => void,
 ): Promise<Json> {
   const { cursor, ...filters } = args;
@@ -115,7 +126,7 @@ async function readPage(
   const position = readCursor(cursor, query);
   const body = await request("GET", `users/${session.userId}/${path}`, session.authorization, {
     query: {
-      ...FIELDS, ...params, ...range(since && since * 1000, until && until * 1000, clock),
+      ...FIELDS, ...expand(args), ...params, ...range(since && since * 1000, until && until * 1000, clock),
       max_results: String(limit), pagination_token: position["after"] ?? position["before"],
     },
   });
@@ -140,4 +151,4 @@ export function getPosts(session: Session, args: Args<"get_posts">, clock: Clock
 }
 
 export const getMentions = (session: Session, args: Args<"get_mentions">, clock: Clock): Promise<Json> =>
-  readPage(session, "mentions", args.include_authors ? { expansions: `${FIELDS["expansions"]},author_id`, "user.fields": "name,username" } : {}, args, clock, () => undefined);
+  readPage(session, "mentions", {}, args, clock, () => undefined);

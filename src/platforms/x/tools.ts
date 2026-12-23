@@ -84,7 +84,8 @@ export function registerX(server: McpServer, run: Run, x: X): void {
   });
   read("x_get_posts", readSchemas.get_posts, "List own posts, newest first, without replies and reposts unless asked for, of", async (args) =>
     getPosts(await sessions.open(), args, clock));
-  read("x_get_post", readSchemas.get_post, "Read one post or reply of", async ({ post_id }) => (await readOwn(await sessions.open(), post_id)).post);
+  read("x_get_post", readSchemas.get_post, "Read one post or reply of", async ({ post_id, ...include }) =>
+    (await readOwn(await sessions.open(), post_id, include)).post);
   read("x_get_mentions", readSchemas.get_mentions, "List posts by others, newest first, that mention", async (args) =>
     getMentions(await sessions.open(), args, clock));
 
