@@ -17,6 +17,8 @@ export interface FakePost {
   text: string;
   root?: string;
   repliedTo?: string;
+  at: number;
+  repost?: boolean;
 }
 interface Container {
   id: string;
@@ -34,7 +36,7 @@ export interface Call {
 type Answer = { status?: number; body: unknown } | "drop" | undefined;
 
 export const ALL_SCOPES = [
-  "threads_basic", "threads_content_publish", "threads_manage_insights", "threads_manage_replies", "threads_read_replies",
+  "threads_basic", "threads_content_publish", "threads_manage_insights", "threads_manage_replies", "threads_read_replies", "threads_delete",
 ];
 export const APP = { id: "5550001112223", secret: "fake-app-secret-0123456789" };
 export const DAY = 86_400_000;
@@ -47,7 +49,7 @@ export class FakeThreads {
   posts = new Map<string, FakePost>();
   containers = new Map<string, Container>();
   calls: Call[] = [];
-  quota = { posts: 0, replies: 0 };
+  quota = { posts: 0, replies: 0, deletes: 0 };
   /** Runs before the normal answer. */
   before: (call: Call) => Answer | Promise<Answer> = () => undefined;
   /** Runs after the request took effect, to lose the answer. */
@@ -76,7 +78,7 @@ export class FakeThreads {
 
   addPost(user: FakeUser, text: string, parent?: FakePost): FakePost {
     const id = this.newId();
-    const post: FakePost = { id, user, text, ...(parent ? { root: parent.root ?? parent.id, repliedTo: parent.id } : {}) };
+    const post: FakePost = { id, user, text, at: Math.floor(this.now / 1000) * 1000, ...(parent ? { root: parent.root ?? parent.id, repliedTo: parent.id } : {}) };
     this.posts.set(id, post);
     return post;
   }
@@ -119,7 +121,9 @@ export class FakeThreads {
   /** Like Meta, names the owner of main posts only. */
   private row(post: FakePost, viewer: FakeUser) {
     return {
-      id: post.id, username: post.user.username, text: post.text, is_reply: post.root !== undefined,
+      id: post.id, username: post.user.username, text: post.text, media_type: "TEXT_POST",
+      timestamp: new Date(post.at).toISOString().replace(/\.\d+Z$/, "+0000"), permalink: `https://threads.example/${post.id}`,
+      ...(post.repost ? { reposted_post: { id: "1" } } : {}), is_reply: post.root !== undefined,
       is_reply_owned_by_me: post.root !== undefined && post.user.id === viewer.id,
       ...(post.root ? { root_post: { id: post.root }, replied_to: { id: post.repliedTo } } : { owner: { id: post.user.id } }),
     };
@@ -154,10 +158,13 @@ export class FakeThreads {
     if (endpoint === "me/threads_publishing_limit") {
       return { body: { data: [{
         quota_usage: this.quota.posts, config: { quota_total: 250 }, reply_quota_usage: this.quota.replies, reply_config: { quota_total: 1000 },
+        delete_quota_usage: this.quota.deletes, delete_config: { quota_total: 100 },
       }] } };
     }
-    if (endpoint === "me/threads" && method === "GET") {
-      const all = [...this.posts.values()].filter((post) => post.user.id === user.id && !post.root).reverse();
+    if ((endpoint === "me/threads" || endpoint === "me/replies") && method === "GET") {
+      const [since, until] = [Number(params.get("since") ?? 0) * 1000, Number(params.get("until") ?? Infinity) * 1000];
+      const all = [...this.posts.values()].reverse().filter((post) =>
+        post.user.id === user.id && (post.root !== undefined) === (endpoint === "me/replies") && post.at >= since && post.at <= until);
       const start = Number(params.get("after") ?? 0);
       const end = start + Number(params.get("limit"));
       const more = end < all.length;
@@ -189,6 +196,11 @@ export class FakeThreads {
     if (container) return { body: { id, status: container.status, error_message: container.reason } };
     const post = this.posts.get(id!);
     if (!post) return FakeThreads.error(400, 100, "Object does not exist", 33);
+    if (method === "DELETE") {
+      if (post.user.id !== user.id || !session.scopes.includes("threads_delete")) return FakeThreads.error(403, 10, "Not allowed");
+      this.posts.delete(post.id);
+      return { body: { success: true, deleted_id: post.id } };
+    }
     if (edge) {
       const rows = [...this.posts.values()].filter((item) => item.root === post.id && (edge === "conversation" || item.repliedTo === post.id));
       return { body: { data: rows.map((item) => this.row(item, user)) } };

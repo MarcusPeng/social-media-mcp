@@ -2,6 +2,7 @@ import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import type * as z from "zod/v4";
 import type { Clock, Json } from "./api.ts";
 import type { Config } from "./config.ts";
+import { deletePost, deleteSchema } from "./delete.ts";
 import { type Secrets, ToolError } from "./errors.ts";
 import { publish, writeSchemas } from "./publish.ts";
 import {
@@ -86,6 +87,11 @@ export function createServer({ config, store, secrets, sessions, clock }: App): 
     "reply_to_post",
     { description: `Preview, then send, a reply under a main post of ${who}.`, inputSchema: writeSchemas.reply_to_post, annotations },
     (args) => run(args, () => publish(context, open, "reply_to_post", args)),
+  );
+  server.registerTool(
+    "delete_post",
+    { description: `Preview, then permanently delete, one post or reply of ${who}. Needs the threads_delete permission.`, inputSchema: deleteSchema, annotations },
+    (args) => run(args, () => deletePost(context, open, args)),
   );
   return server;
 }

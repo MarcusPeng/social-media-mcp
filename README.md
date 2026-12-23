@@ -20,13 +20,14 @@ This is an independent project, not made or endorsed by Meta. You need your own 
 | `get_trending_topics` | Trending topics for BR, JP, TW, US or VN |
 | `publish_post` | Publish a post or a thread of up to 12 parts |
 | `reply_to_post` | Reply under one of the account's own main posts |
+| `delete_post` | Permanently delete one of the account's own posts or replies |
 
 ## Setup
 
 ### 1. Create a Meta app
 
 1. In the [App Dashboard](https://developers.facebook.com/apps), create an app with the [Threads use case](https://developers.facebook.com/documentation/threads/get-started/create-an-app).
-2. Add the permissions `threads_basic`, `threads_content_publish`, `threads_manage_insights`, `threads_manage_replies` and `threads_read_replies`.
+2. Add the permissions `threads_basic`, `threads_content_publish`, `threads_manage_insights`, `threads_manage_replies` and `threads_read_replies`. Add `threads_delete` only if the account should be able to use `delete_post`. Everything else works without it.
 3. In the use case settings, note the **Threads app ID** and **Threads app secret**. They differ from the Meta app ID and secret.
 4. Under **App roles > Roles**, choose **Add People > Threads Tester** and add each Threads account you will use.
 5. Signed in as that account on Threads, accept the invitation under **Settings > Account > Website permissions**.
@@ -128,6 +129,20 @@ The `preview_id` covers the account and every argument, so it does not work for 
 | `DUPLICATE_ALREADY_PUBLISHED` | The same opening was sent to the same target in the last 30 days |
 
 Text may have 500 characters. Like Threads, the server counts each emoji as its number of UTF-8 bytes. Media must be at a public HTTPS address without a query string. Links to Threads posts are refused, because Threads turns them into quotes.
+
+## Deleting
+
+`delete_post` takes a `post_id` and works in the same two steps. The preview shows the text, type, time and link of what would be deleted. **Deleting is permanent.** Reposts and other people's posts are refused. Threads allows 100 deletions in 24 hours.
+
+| Result | Meaning |
+|---|---|
+| `completed: true` | Deleted. With `already_deleted: true` it was gone before this call, and nothing was sent |
+| `DELETE_FAILED` | Threads refused, and the item is still there. It can be tried again |
+| `DELETE_UNCERTAIN` | The answer was lost. Repeat the same call to find out |
+
+Threads gives the same error for a deleted item and for one the token may not see. After a lost answer, the server therefore also checks that the account's own list of posts or replies no longer shows the item. For replies this needs `threads_read_replies`. If the server cannot be sure, it says so, and you can look in the Threads app.
+
+The 30-day duplicate rule still applies after a deletion: the same opening cannot be published again to the same target until the 30 days are over.
 
 ## Docker
 

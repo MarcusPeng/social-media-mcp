@@ -91,7 +91,8 @@ test("check reports account, expiry and permissions without secrets, and renew d
   assert.equal(code, 0, output);
   assert.match(output, /expires +\d{4}-/);
   assert.match(output, /permissions +threads_basic, threads_content_publish/);
-  assert.match(output, /missing +threads_manage_insights, threads_manage_replies, threads_read_replies/);
+  assert.match(output, /missing +threads_manage_insights, threads_manage_replies, threads_read_replies\n/);
+  assert.match(output, /optional +threads_delete not granted/);
   assert.ok(!output.includes(ALICE_TOKEN) && !output.includes(APP.secret));
   assert.equal((await run(["renew", "--env", envFile], env)).code, 0);
   assert.equal(fake.count("GET", "refresh_access_token"), 0);
@@ -111,7 +112,7 @@ test("two real servers over stdio serve two accounts", async (t) => {
   fake.addToken(BOB_TOKEN, BOB);
   const alice = await connect(t, writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN), env);
   const bob = await connect(t, writeEnv(dir, "bob", BOB.id, BOB_TOKEN), env);
-  assert.equal((await alice.client.listTools()).tools.length, 9);
+  assert.equal((await alice.client.listTools()).tools.length, 10);
   assert.equal(alice.client.getServerVersion()?.name, "threads-alice");
   assert.equal(bob.client.getServerVersion()?.name, "threads-bob");
   const [a, b] = await Promise.all([alice.write({ parts: [{ text: "Hi" }] }), bob.write({ parts: [{ text: "Hi" }] })]);
@@ -158,10 +159,10 @@ test("two processes sharing one account publish once and renew once", async (t) 
 });
 
 /** Kills the server at the moment Threads has carried out the request to `at`. */
-function killAt(fake: FakeThreads, at: string, victim: { pid: number | null }): Promise<void> {
+function killAt(fake: FakeThreads, at: string, victim: { pid: number | null }, method?: string): Promise<void> {
   return new Promise((resolve) => {
     fake.after = (call) => {
-      if (call.path !== at) return undefined;
+      if (call.path !== at || (method && call.method !== method)) return undefined;
       fake.after = () => undefined;
       process.kill(victim.pid!, "SIGKILL");
       resolve();
@@ -184,6 +185,24 @@ test("after a process is killed while publishing, another one finds the post", a
   assert.equal(body["completed"], true, JSON.stringify(body));
   assert.deepEqual(body["confirmed_ids"], [...fake.posts.keys()]);
   assert.equal(fake.posts.size, 1);
+});
+
+test("after a process is killed while deleting, another one finds that the post is gone", async (t) => {
+  const { fake, env, dir } = await setup(t);
+  fake.addToken(ALICE_TOKEN, ALICE);
+  fake.now = Date.now(); // the real process uses the real clock
+  const { id: post_id } = fake.addPost(ALICE, "Short-lived");
+  const envFile = writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN);
+  const first = await connect(t, envFile, env);
+  const { preview_id } = await first.call("delete_post", { post_id });
+  const killed = killAt(fake, `v1.0/${post_id}`, first.transport, "DELETE");
+  first.call("delete_post", { post_id, mode: "execute", preview_id }).catch(() => undefined);
+  await killed;
+  const second = await connect(t, envFile, env);
+  const body = await second.call("delete_post", { post_id, mode: "execute", preview_id });
+  assert.equal(body["completed"], true, JSON.stringify(body));
+  assert.equal(body["already_deleted"], true);
+  assert.equal(fake.count("DELETE", `v1.0/${post_id}`), 1);
 });
 
 test("after a process is killed while renewing, the renewal is not repeated", async (t) => {

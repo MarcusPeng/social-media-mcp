@@ -7,7 +7,7 @@ import { requireScopes, type Session, sha256 } from "./session.ts";
 import type { PartState, Receipt, Store } from "./store.ts";
 
 const parts = z.array(part).min(1).max(12).describe("Posted in order. Each later part replies to the one before it.");
-const control = {
+export const control = {
   mode: z.enum(["preview", "execute"]).optional().describe("Default preview, which sends nothing"),
   preview_id: z.string().max(64).optional().describe("For execute: the preview_id returned for these exact arguments"),
 };
@@ -50,7 +50,7 @@ interface Plan {
 }
 
 /** JSON with sorted keys, so argument order does not change a hash. */
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, inner: unknown) =>
     isObject(inner) ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1))) : inner);
 }
@@ -153,7 +153,10 @@ async function execute(context: Context, session: Session, operation: Operation,
   });
   const open = unsent.filter(Boolean).length;
   const newPosts = operation === "publish_post" && unsent[0] ? 1 : 0;
-  if (open) await verifyQuota(session, newPosts, open - newPosts);
+  await verifyQuota(session, [
+    { count: newPosts, prefix: "", label: "posts" },
+    { count: open - newPosts, prefix: "reply_", label: "replies" },
+  ]);
 
   // Whatever counted toward the limit before still counts. Only a new or fully failed reply adds to it.
   const counts = operation === "reply_to_post" && (!resume || receipt!.outcome === "failed");
@@ -241,19 +244,20 @@ async function settle(receipt: Receipt, session: Session, save: (receipt: Receip
   save(receipt);
 }
 
-async function verifyQuota(session: Session, posts: number, replies: number): Promise<void> {
-  const fields = [posts && "quota_usage,config", replies && "reply_quota_usage,reply_config"].filter(Boolean).join(",");
+export async function verifyQuota(session: Session, all: { count: number; prefix: string; label: string }[]): Promise<void> {
+  const needs = all.filter(({ count }) => count > 0);
+  if (!needs.length) return;
+  const fields = needs.map(({ prefix }) => `${prefix}quota_usage,${prefix}config`).join(",");
   const [row] = rowsOf(await graph("GET", "me/threads_publishing_limit", { fields }, session.token));
-  for (const [needed, prefix, label] of [[posts, "", "posts"], [replies, "reply_", "replies"]] as const) {
-    if (!needed) continue;
+  for (const { count, prefix, label } of needs) {
     const used = row?.[`${prefix}quota_usage`];
     const config = row?.[`${prefix}config`];
     const total = isObject(config) ? config["quota_total"] : undefined;
     if (typeof used !== "number" || typeof total !== "number") {
-      throw new ApiError("UNEXPECTED_META_RESPONSE", "Threads did not report the publishing quota. Nothing was sent.", false);
+      throw new ApiError("UNEXPECTED_META_RESPONSE", "Threads did not report the quota. Nothing was sent.", false);
     }
-    if (used + needed > total) {
-      throw new ToolError("QUOTA_EXCEEDED", `Threads allows ${total} ${label} in 24 hours. ${used} are used and this needs ${needed}. Nothing was sent.`);
+    if (used + count > total) {
+      throw new ToolError("QUOTA_EXCEEDED", `Threads allows ${total} ${label} in 24 hours. ${used} are used and this needs ${count}. Nothing was sent.`);
     }
   }
 }

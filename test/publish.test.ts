@@ -193,7 +193,7 @@ test("a carousel prepares each item and puts options on the parent", async (t) =
 
 test("the quota is checked before anything is sent", async (t) => {
   const { fake, app } = await setup(t);
-  fake.quota = { posts: 249, replies: 999 };
+  fake.quota = { ...fake.quota, posts: 249, replies: 999 };
   assert.equal((await app.write("publish_post", say("One", "Two", "Three"))).body["error"], "QUOTA_EXCEEDED");
   assert.equal(fake.calls.filter(({ method }) => method === "POST").length, 0);
   assert.equal((await app.write("publish_post", say("One", "Two"))).body["completed"], true);

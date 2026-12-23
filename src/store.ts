@@ -28,9 +28,12 @@ export interface PartState {
   /** Set durably before the publish request, so a crash leaves it visible. */
   publishing?: boolean;
   postId?: string;
+  /** For a delete: the list that showed the item just before the request, and when it was posted. */
+  listedIn?: string;
+  postedAt?: number;
 }
 
-export type Outcome = "in_progress" | "published" | "partial" | "failed" | "uncertain";
+export type Outcome = "in_progress" | "published" | "partial" | "failed" | "uncertain" | "deleted";
 
 export interface Receipt {
   id: number;
@@ -148,7 +151,7 @@ export class Store {
    * Runs `work` while holding a lock shared by every process that uses this folder.
    * The lock is an open SQLite transaction, so the operating system releases it if the holder dies.
    */
-  async withLock<T>(name: "token" | "publish", waitMs: number, work: () => Promise<T>): Promise<T> {
+  async withLock<T>(name: "token" | "publish" | "delete", waitMs: number, work: () => Promise<T>): Promise<T> {
     const file = path.join(this.dir, `${name}.lock`);
     createPrivate(file);
     const lock = new DatabaseSync(file, { timeout: 0 });

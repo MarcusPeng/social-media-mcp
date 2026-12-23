@@ -67,7 +67,7 @@ function timeParams(args: { since?: number | undefined; until?: number | undefin
 }
 
 /** Fails unless the row is a post of this account. Meta names no owner for replies and marks the account's own instead. */
-function own(row: Json, session: Session): Json {
+export function own(row: Json, session: Session): Json {
   const owner = refOf(row["owner"]);
   const mine = owner === undefined ? row["is_reply"] === true && row["is_reply_owned_by_me"] === true : owner === session.userId;
   if (!mine || row["username"] !== session.username) {
@@ -78,11 +78,14 @@ function own(row: Json, session: Session): Json {
   return post;
 }
 
-export async function getOwnPost(session: Session, postId: string): Promise<Json> {
+/** Reads one post of anybody. Callers check whose it is. */
+export async function readPost(session: Session, postId: string): Promise<Json> {
   const row = await graph("GET", postId, { fields: SINGLE }, session.token);
   if (idOf(row["id"]) !== postId) throw new ApiError("UNEXPECTED_META_RESPONSE", "Threads returned a different post.", false);
-  return own(row, session);
+  return row;
 }
+
+export const getOwnPost = async (session: Session, postId: string): Promise<Json> => own(await readPost(session, postId), session);
 
 export async function getProfile(session: Session): Promise<Json> {
   const profile = pick(await graph("GET", "me", { fields: PROFILE }, session.token), PROFILE);

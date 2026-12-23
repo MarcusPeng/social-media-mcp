@@ -67,6 +67,7 @@ async function main(secrets: Secrets): Promise<number> {
     `renewal      ${phase === "ready" ? `due ${new Date(renewAt).toISOString()}` : phase === "staged" ? "new token waiting for confirmation" : "PAUSED, last result unknown"}`,
     `permissions  ${session.scopes.join(", ")}`,
     ...(missing.length ? [`missing      ${missing.join(", ")}`] : []),
+    `optional     threads_delete ${session.scopes.includes("threads_delete") ? "granted" : "not granted"} (only for delete_post)`,
     `state        ${config.stateDir}`,
     ...(session.warning ? [`warning      ${session.warning}`] : []),
   ];

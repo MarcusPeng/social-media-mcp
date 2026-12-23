@@ -3,6 +3,8 @@ import { ApiError } from "./errors.ts";
 export type Json = Record<string, unknown>;
 export type Params = Record<string, string | undefined>;
 
+type Method = "GET" | "POST" | "DELETE";
+
 export interface Clock {
   now(): number;
   sleep(ms: number): Promise<void>;
@@ -75,7 +77,7 @@ function metaError(status: number, error: Json): ApiError {
  * One request, never retried. `path` starts with a version for normal endpoints.
  * With no bearer, the credential is in `params`, as Meta documents for token endpoints.
  */
-export async function request(method: "GET" | "POST", path: string, params: Params, bearer?: string): Promise<Json> {
+export async function request(method: Method, path: string, params: Params, bearer?: string): Promise<Json> {
   const form = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value !== undefined) form.set(key, value);
   const headers: Record<string, string> = { "cache-control": "no-store" };
@@ -112,5 +114,5 @@ export async function request(method: "GET" | "POST", path: string, params: Para
   return body;
 }
 
-export const graph = (method: "GET" | "POST", path: string, params: Params, bearer: string) =>
+export const graph = (method: Method, path: string, params: Params, bearer: string) =>
   request(method, `v1.0/${path}`, params, bearer);
