@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { systemClock } from "./clock.ts";
-import { loadFromFile, loadFromProcess } from "./config.ts";
+import { loadFromFile, loadFromProcess, noPlatformLeft } from "./config.ts";
 import { Secrets, ToolError } from "./errors.ts";
 import { checkFacebook, openFacebook } from "./platforms/facebook/tools.ts";
 import { checkThreads, openThreads } from "./platforms/threads/tools.ts";
@@ -39,12 +39,24 @@ async function main(secrets: Secrets): Promise<number> {
     return 64;
   }
   const config = fromProcess ? loadFromProcess(values.data) : loadFromFile(values.env!, values.data);
-  const { profile } = config;
-  const threads = config.threads && openThreads(config.threads, secrets, systemClock);
-  const facebook = config.facebook && openFacebook(config.facebook, secrets, systemClock);
+  const { profile, off, ignored } = config;
+  for (const secret of config.secrets) secrets.add(secret);
+  const open = <C, P>(platform: string, settings: C | undefined, work: (settings: C, secrets: Secrets, clock: typeof systemClock) => P): P | undefined => {
+    if (!settings) return undefined;
+    try {
+      return work(settings, secrets, systemClock);
+    } catch (error) {
+      off.push({ platform, reason: `${platform} cannot use its state folder. ${(error as Error).message}` });
+      return undefined;
+    }
+  };
+  const threads = open("Threads", config.threads, openThreads);
+  const facebook = open("Facebook", config.facebook, openFacebook);
+  if (!threads && !facebook) throw noPlatformLeft(off, ignored);
+  if (ignored.length) console.error(`social-media-mcp: warning: unknown settings were ignored: ${ignored.join(", ")}`);
 
   if (command === "serve") {
-    serveStdio(() => createServer({ profile, secrets, threads, facebook }), {
+    serveStdio(() => createServer({ profile, secrets, threads, facebook, off }), {
       onerror: (error) => console.error(secrets.redact(`social-media-mcp: ${error.message}`)),
     });
     const platforms = [
@@ -52,6 +64,9 @@ async function main(secrets: Secrets): Promise<number> {
       ...(facebook ? [`Facebook (Page ID ${facebook.config.pageId})`] : []),
     ];
     console.error(`social-media-mcp: serving "${profile}" on ${platforms.join(" and ")}`);
+    for (const { platform, reason } of off) {
+      console.error(secrets.redact(`social-media-mcp: ERROR: ${platform} is turned off and its tools are missing. ${reason}`));
+    }
     return 0;
   }
 
@@ -60,7 +75,8 @@ async function main(secrets: Secrets): Promise<number> {
     ...(threads ? [{ name: "Threads", store: threads.store, check: () => checkThreads(threads, command === "renew") }] : []),
     ...(facebook ? [{ name: "Facebook", store: facebook.store, check: () => checkFacebook(facebook) }] : []),
   ];
-  let allOk = true;
+  for (const { platform, reason } of off) console.error(secrets.redact(`\n${platform}\nERROR: turned off, its tools are missing. ${reason}`));
+  let allOk = off.length === 0;
   for (const { name, store, check } of checks) {
     // A platform that does not work must not hide the state of the others.
     try {
@@ -68,7 +84,7 @@ async function main(secrets: Secrets): Promise<number> {
       console.log(secrets.redact(`\n${lines.join("\n")}`));
       allOk &&= ok;
     } catch (error) {
-      if (checks.length === 1) throw error;
+      if (checks.length + off.length === 1) throw error;
       console.error(secrets.redact(`\n${name}\n${describe(error)}`));
       allOk = false;
     }

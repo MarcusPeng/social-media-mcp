@@ -39,8 +39,9 @@ test("values that Docker would read differently are refused in both modes", () =
 
 test("mistakes in the env file never print the line", () => {
   rejects(() => parseEnvFile(ALICE_TOKEN), /^line 1 of the env file is not KEY=VALUE/);
-  rejects(() => parseEnvFile(`${ALICE_TOKEN.replaceAll("-", "_")}=x`), /^Unknown setting on line 1/);
-  rejects(() => parseEnvFile("PROFILE_NAEM=x"), /Unknown setting PROFILE_NAEM/);
+  const ignored: string[] = [];
+  parseEnvFile(`${ALICE_TOKEN.replaceAll("-", "_")}=x`, ignored);
+  assert.deepEqual(ignored, ["the one on line 1 of the env file"]);
   rejects(() => parseEnvFile("PROFILE_NAME=x\nPROFILE_NAME=y"), /set twice/);
   rejects(() => loadFromFile(path.join(tempDir(), ".env.none"), undefined, {}), /Cannot read/);
 });

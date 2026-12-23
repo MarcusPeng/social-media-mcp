@@ -1,5 +1,5 @@
 import path from "node:path";
-import { isFilledIn } from "../../fields.ts";
+import { checkFields, refuse } from "../../fields.ts";
 
 export interface FacebookConfig {
   profile: string;
@@ -17,7 +17,9 @@ export function readFacebookConfig(value: (key: string) => string, profile: stri
   const fields = {
     all: FACEBOOK_KEYS, required: FACEBOOK_KEYS, numbers: ["FACEBOOK_PAGE_ID", "FACEBOOK_APP_ID"], secrets: ["FACEBOOK_APP_SECRET", "FACEBOOK_PAGE_ACCESS_TOKEN"],
   };
-  if (!isFilledIn("Facebook", "FACEBOOK_", value, fields)) return undefined;
+  const problems = checkFields("Facebook", "FACEBOOK_", value, fields);
+  if (!problems) return undefined;
+  refuse(problems);
   return {
     profile,
     pageId: value("FACEBOOK_PAGE_ID"),

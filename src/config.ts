@@ -1,17 +1,32 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { badConfig, ToolError } from "./errors.ts";
+import { isPlain, notPlain } from "./fields.ts";
 import { FACEBOOK_KEYS, type FacebookConfig, readFacebookConfig } from "./platforms/facebook/config.ts";
 import { readThreadsConfig, THREADS_KEYS, type ThreadsConfig } from "./platforms/threads/config.ts";
+
+/** A platform that was meant to work but cannot. The others are served without it. */
+export interface TurnedOff {
+  platform: string;
+  /** Names settings, never their values. */
+  reason: string;
+}
 
 /** One profile, with the platforms that are filled in. */
 export interface Config {
   profile: string;
+  off: TurnedOff[];
+  /** Names of the unknown settings in the env file. */
+  ignored: string[];
+  /** What must never leave the process, including the secrets of platforms that are turned off. */
+  secrets: string[];
   threads: ThreadsConfig | undefined;
   facebook: FacebookConfig | undefined;
 }
 
 const KNOWN: readonly string[] = ["PROFILE_NAME", ...THREADS_KEYS, ...FACEBOOK_KEYS];
+/** A setting that starts like a platform's but is unknown is probably misspelled. In any case, since `threads_` is meant too. */
+const PLATFORM_KEY = /^(THREADS|FACEBOOK)_/i;
 /** Earlier names of PROFILE_NAME. */
 const OLD_NAMES = ["THREADS_ACCOUNT", "SOCIAL_ACCOUNT"];
 const renamed = (key: string) => badConfig(`${key} is now called PROFILE_NAME. Rename it to PROFILE_NAME and keep its value.`);
@@ -29,9 +44,10 @@ export function assertPrivate(target: string): void {
   }
 }
 
-/** Same line rules as `docker run --env-file`: no quoting, no inline comments. */
-export function parseEnvFile(text: string): Values {
+/** Same line rules as `docker run --env-file`: no quoting, no inline comments. Adds the names of settings it leaves out to `ignored`. */
+export function parseEnvFile(text: string, ignored: string[] = []): Values {
   const values: Values = {};
+  const seen = new Set<string>();
   for (const [index, raw] of text.replace(/^\uFEFF/, "").split(/\r?\n/).entries()) {
     const line = raw.trimStart();
     if (line === "" || line.startsWith("#")) continue;
@@ -41,11 +57,12 @@ export function parseEnvFile(text: string): Values {
     if (!match) throw badConfig(`${where} is not KEY=VALUE.`);
     const key = match[1]!;
     if (OLD_NAMES.includes(key)) throw renamed(key);
-    if (!KNOWN.includes(key)) {
-      throw badConfig(/^(PROFILE|THREADS|FACEBOOK)_/.test(key) ? `Unknown setting ${key}.` : `Unknown setting on ${where}.`);
-    }
-    if (key in values) throw badConfig(`${key} is set twice in the env file.`);
-    values[key] = match[2]!;
+    // A token that ends in "=" also looks like a setting, so only names in the usual form are shown.
+    const name = PLATFORM_KEY.test(key) || /^[A-Z][A-Z0-9_]*$/.test(key) ? key : `the one on ${where}`;
+    if (seen.has(key)) throw badConfig(`${name} is set twice in the env file.`);
+    seen.add(key);
+    if (KNOWN.includes(key) || (PLATFORM_KEY.test(key) && match[2])) values[key] = match[2]!;
+    else ignored.push(name);
   }
   return values;
 }
@@ -61,38 +78,62 @@ export function loadFromFile(file: string, dataDir: string | undefined, env: Val
     if (error instanceof ToolError) throw error;
     throw badConfig(`Cannot read the env file ${full}.`);
   }
-  const values = parseEnvFile(text);
+  const ignored: string[] = [];
+  const values = parseEnvFile(text, ignored);
   for (const key of KNOWN) {
     if (env[key] !== undefined && env[key] !== (values[key] ?? "")) {
       throw badConfig(`${key} is already set in the process environment with a different value. Unset it and start again.`);
     }
   }
-  return build(values, dataDir ?? path.join(path.dirname(full), "data"));
+  return build(values, dataDir ?? path.join(path.dirname(full), "data"), ignored);
 }
 
-/** Container launch: values were passed in by `docker run --env-file`. */
+/** Container launch: values were passed in by `docker run --env-file`, among many others, so unknown ones are not reported. */
 export function loadFromProcess(dataDir: string | undefined, env: Values = process.env): Config {
   if (!dataDir) throw badConfig("--env-from-process also needs --data.");
-  return build(env, dataDir);
+  return build(env, dataDir, []);
 }
 
-function build(values: Values, dataDir: string): Config {
-  const value = (key: string): string => {
-    const text = values[key] ?? "";
-    if (text !== text.trim() || /^["'`]|["'`]$|\s#/.test(text)) {
-      throw badConfig(`${key} must be a plain value without quotes, surrounding spaces or a trailing comment.`);
-    }
-    return text;
-  };
+const ignoredNote = (ignored: string[]) => (ignored.length ? ` Unknown settings were ignored: ${ignored.join(", ")}.` : "");
+
+/** For when nothing can be served. */
+export const noPlatformLeft = (off: TurnedOff[], ignored: string[]) =>
+  badConfig(`${off.map(({ reason }) => reason).join("\n")}\nNo usable platform is left.${ignoredNote(ignored)}`);
+
+function build(values: Values, dataDir: string, ignored: string[]): Config {
+  const value = (key: string): string => values[key] ?? "";
   for (const key of OLD_NAMES) if (values[key]) throw renamed(key);
   const profile = value("PROFILE_NAME");
-  if (!profile) throw badConfig("PROFILE_NAME is missing.");
+  if (!profile) throw badConfig(`PROFILE_NAME is missing.${ignoredNote(ignored)}`);
+  if (!isPlain(profile)) throw badConfig(notPlain("PROFILE_NAME"));
   if (!/^(?!.*\.\.)[a-z0-9]([a-z0-9._-]{0,30}[a-z0-9_-])?$/.test(profile) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/.test(profile)) {
     throw badConfig("PROFILE_NAME must be 1-32 lower-case letters, digits, dots, - or _, start with a letter or digit, not end with a dot or contain two in a row, and not be a reserved Windows name.");
   }
   const profileDir = path.join(path.resolve(dataDir), profile);
-  const threads = readThreadsConfig(value, profile, profileDir);
-  const facebook = readFacebookConfig(value, profile, profileDir);
-  if (!threads && !facebook) throw badConfig("No platform is filled in. Fill in all required fields of at least one platform. Available: Threads, Facebook.");
-  return { profile, threads, facebook };
+  const off: TurnedOff[] = [];
+  const read = <T>(platform: string, prefix: string, from: (get: typeof value, name: string, dir: string) => T | undefined): T | undefined => {
+    const problems: string[] = [];
+    let config: T | undefined;
+    try {
+      config = from(value, profile, profileDir);
+    } catch (error) {
+      if (!(error instanceof ToolError)) throw error;
+      problems.push(error.message);
+    }
+    for (const key of Object.keys(values)) {
+      if (key.toUpperCase().startsWith(prefix) && values[key] && !KNOWN.includes(key)) problems.push(`Unknown setting ${key}.`);
+    }
+    if (!problems.length) return config;
+    off.push({ platform, reason: problems.join(" ") });
+    return undefined;
+  };
+  const threads = read("Threads", "THREADS_", readThreadsConfig);
+  const facebook = read("Facebook", "FACEBOOK_", readFacebookConfig);
+  if (!threads && !facebook) {
+    if (off.length) throw noPlatformLeft(off, ignored);
+    throw badConfig(`No platform is filled in. Fill in all required fields of at least one platform. Available: Threads, Facebook.${ignoredNote(ignored)}`);
+  }
+  const secrets = Object.keys(values).filter((key) => PLATFORM_KEY.test(key) && /SECRET|TOKEN/i.test(key))
+    .map((key) => value(key).replace(/^["'`\s]+|["'`\s]+$/g, "")).filter((text) => text.length >= 16);
+  return { profile, off, ignored, secrets, threads, facebook };
 }

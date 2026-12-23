@@ -2,12 +2,14 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { appendFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { type TestContext, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { FakeThreads } from "../threads/fake-threads.ts";
-import { ALICE, ALICE_TOKEN, tempDir, writeEnv } from "../threads/helpers.ts";
+import { ALICE, ALICE_TOKEN, BOB, tempDir, writeEnv } from "../threads/helpers.ts";
 import { APP, FakeFacebook, PAGE, PAGE_TOKEN } from "./fake-facebook.ts";
 import { FIELDS, writeEnv as writeFacebookEnv } from "./helpers.ts";
 
@@ -124,4 +126,63 @@ test("after a process is killed while publishing, another one finds the post", a
   const body = await (await connect(t, envFile, env)).call("facebook_publish_post", args);
   assert.deepEqual(body["confirmed_ids"], [...facebook.posts.keys()], JSON.stringify(body));
   assert.equal(facebook.posts.size, 1);
+});
+
+test("a platform with a wrong setting is turned off visibly, and the other one works", async (t) => {
+  const { threads, facebook, env, envFile } = await setup(t);
+  appendFileSync(envFile, "THREADS_DAILY_REPLY_LIMT=5\nINSTAGRAM_ACCESS_TOKEN=private-value\n");
+  const app = await connect(t, envFile, env);
+  const names = (await app.client.listTools()).tools.map(({ name }) => name);
+  assert.equal(names.length, 12);
+  assert.ok(names.every((name) => name.startsWith("facebook_")));
+  assert.equal((await app.call("facebook_get_page"))["name"], PAGE.name);
+  assert.match(app.log(), /warning: unknown settings were ignored: INSTAGRAM_ACCESS_TOKEN\n/);
+  assert.match(app.log(), /serving "alice" on Facebook \(/);
+  assert.match(app.log(), /ERROR: Threads is turned off and its tools are missing\. Unknown setting THREADS_DAILY_REPLY_LIMT\./);
+  assert.match(app.client.getInstructions()!, /Threads is turned off.*tell them.*Unknown setting THREADS_DAILY_REPLY_LIMT\./);
+  // Its token is still protected.
+  assert.equal((await app.call("facebook_publish_post", { text: ALICE_TOKEN }))["error"], "SENSITIVE_CONTENT_BLOCKED");
+
+  const { code, output } = await run(["check", "--env", envFile], env);
+  assert.equal(code, 1);
+  assert.match(output, /Threads\nERROR: turned off, its tools are missing\. Unknown setting THREADS_DAILY_REPLY_LIMT\./);
+  assert.match(output, new RegExp(`page +${PAGE.name}`));
+  assert.ok(!`${app.log()}${output}`.includes("private-value"));
+  assert.equal(threads.calls.length, 0);
+  assert.equal(facebook.writes.length, 0);
+});
+
+test("ignored settings alone do not fail check, and nothing is said about platforms that are left out", async (t) => {
+  const { env, dir } = await setup(t);
+  const envFile = writeFacebookEnv(dir);
+  appendFileSync(envFile, "INSTAGRAM_ID=1\n");
+  const { code, output } = await run(["check", "--env", envFile], env);
+  assert.equal(code, 0, output);
+  assert.match(output, /ignored: INSTAGRAM_ID/);
+  assert.ok(!output.includes("turned off"));
+  assert.ok(!(await connect(t, envFile, env)).client.getInstructions()!.includes("turned off"));
+});
+
+test("an unusable state folder turns off only its platform, and never leads to another account", async (t) => {
+  const { threads, env, dir, envFile } = await setup(t);
+  assert.equal((await run(["check", "--env", envFile], env)).code, 0);
+  // The same profile name, now with Bob's ID: Alice's state must not be used for Bob.
+  writeEnv(dir, "alice", BOB.id, ALICE_TOKEN, FIELDS);
+  const before = threads.calls.length;
+  const app = await connect(t, envFile, env);
+  assert.ok((await app.client.listTools()).tools.every(({ name }) => name.startsWith("facebook_")));
+  assert.match(app.client.getInstructions()!, /Threads cannot use its state folder\. .*different user ID/);
+  assert.equal(threads.calls.length, before);
+
+  writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN, FIELDS);
+  writeFileSync(path.join(dir, "data", "alice", "facebook", "state.db"), "not a database, but long enough to be read as a broken one ".repeat(20));
+  const { code, output } = await run(["check", "--env", envFile], env);
+  assert.equal(code, 1);
+  assert.match(output, /Facebook\nERROR: turned off.*state folder/);
+  assert.match(output, /@alice\.example/);
+
+  writeEnv(dir, "alice", BOB.id, ALICE_TOKEN, FIELDS);
+  const none = await run(["--env", envFile], env);
+  assert.equal(none.code, 1);
+  assert.match(none.output, /Threads cannot use[^]*Facebook cannot use[^]*No usable platform is left/);
 });
