@@ -1,0 +1,8 @@
+# Allowlist: nothing enters the build context unless it is named here.
+*
+!package.json
+!package-lock.json
+!LICENSE
+!src
+**/.env*
+**/data
