@@ -192,7 +192,7 @@ Publishing media can take several minutes, so allow long tool calls if your clie
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | Required for Threads. The Threads app ID and secret |
 | `THREADS_ACCESS_TOKEN` | Required for Threads. The user access token |
 | `THREADS_DAILY_REPLY_LIMIT` | Optional. Most `threads_reply_to_post` calls per day |
-| `THREADS_TIME_ZONE` | Optional. Decides when that day starts, for example `Europe/Paris`. Default UTC |
+| `THREADS_TIME_ZONE` | Optional. Decides when that day starts, for example `Europe/Paris`. Default UTC. Scheduled Facebook posts of the same profile are shown in this zone too, or in the computer's zone if it is empty |
 | `FACEBOOK_PAGE_ID` | Required for Facebook. The numeric Page ID. A token of a person or another Page is refused |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Required for Facebook. The app that made the token. The secret is used to check the token and to sign requests |
 | `FACEBOOK_PAGE_ACCESS_TOKEN` | Required for Facebook. The Page access token |
@@ -217,7 +217,7 @@ Several servers may share one profile on the same computer. They use file locks,
 
 ## Publishing on Threads
 
-1. Call `threads_publish_post` or `threads_reply_to_post` without `mode`. Nothing is sent. The result shows the profile, the account's username, the full request and a `preview_id`.
+1. Call `threads_publish_post` or `threads_reply_to_post` without `mode`. Nothing is sent. The result shows the profile, platform, account, content and target in separate fields, the full request under `scope`, and a `preview_id`.
 2. Repeat the same arguments with `mode: "execute"` and that `preview_id`.
 
 The `preview_id` covers the account and every argument, so it does not work for changed text or another account. It shows that the call matches a preview. It does **not** show that a person approved it.
@@ -260,6 +260,8 @@ The 30-day duplicate rule still applies after a deletion: the same opening canno
 ## Writing on Facebook
 
 All five writing tools work in the same two steps: preview, then the same arguments with `mode: "execute"` and the `preview_id`.
+
+**Previews** show the platform, the Page and the content in separate fields, and for something that exists already its ID and current text. Scheduled times are under `schedule`, in UTC and in local time with its offset and zone. A container usually runs in UTC. For posts and comments, `visibility_note` recalls that posts from an app in development mode are not public.
 
 **Publishing.** `facebook_publish_post` takes `text`, a `link_attachment` or up to 10 photos as `media`, and an optional `scheduled_publish_time` in Unix seconds, 10 minutes to 30 days ahead. A link preview and photos cannot be combined. Photos must be at a public HTTPS address without a query string and have at most 10 MB. They are uploaded unpublished and then attached to one post, so a failed call leaves no visible photos. Meta deletes unused ones after about a day. With the first photo post, Facebook also creates its standard album for such photos. It stays, empty, when the post is deleted.
 
