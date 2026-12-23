@@ -96,7 +96,10 @@ Labels in Meta's tool can change. The token may be valid for only one hour. In t
 The server needs the token of the Page, not of a person. A Page token made from a **long-lived** user token has no end date. The user token is needed only for these steps, so do not put it in the env file.
 
 1. In the [Graph API Explorer](https://developers.facebook.com/tools/explorer/), select your app and a user token, add the permissions above and generate the token. When Facebook asks, choose only the Page this profile is for.
-2. [Exchange it](https://developers.facebook.com/documentation/facebook-login/guides/access-tokens/get-long-lived) for a long-lived user token. This asks for the three values, so that they do not get into your shell history:
+   **Do not pick the Page in the dropdown.** With this short-lived user token, that gives a Page token that lasts only hours.
+2. Turn it into a long-lived user token, in the browser or in a terminal.
+   - **Browser:** paste the user token into the [Access Token Debugger](https://developers.facebook.com/tools/debug/accesstoken/), choose **Debug**, and extend it with the button at the bottom. The result is the long-lived user token. This worked in December 2026, but Meta's documentation does not mention the button.
+   - **Terminal:** this is the [documented way](https://developers.facebook.com/documentation/facebook-login/guides/access-tokens/get-long-lived). The commands ask for the three values, so that they do not get into your shell history. The new token is the `access_token` in the answer.
 
 ```sh
 printf 'App ID: ';     read -r  APP_ID
@@ -106,9 +109,9 @@ printf 'url = "https://graph.facebook.com/v27.0/oauth/access_token?grant_type=fb
   "$APP_ID" "$APP_SECRET" "$USER_TOKEN" | curl -sK -
 ```
 
-3. Put the `access_token` from the answer into the Explorer's token field and request `me/accounts?fields=id,name,access_token`.
-4. Find your Page by its name. Its `id` is `FACEBOOK_PAGE_ID`, and its `access_token` is `FACEBOOK_PAGE_ACCESS_TOKEN`.
-5. After writing the env file, run `check`. It must show your Page and `expires      no end date`. If it shows a date, the user token was not a long-lived one.
+3. Paste the long-lived user token into the Explorer's token field. After that, do not generate a token again and do not pick the Page in the dropdown. Request `me/accounts?fields=id,name,access_token`.
+4. Find your Page by its name. Take both values from this same entry: its `id` is `FACEBOOK_PAGE_ID`, and its `access_token` is `FACEBOOK_PAGE_ACCESS_TOKEN`.
+5. After writing the env file, run `check`. It must show your Page and `expires      no end date`. If it shows a date, the user token was not a long-lived one, so repeat from step 1.
 
 Labels in Meta's tools can change.
 
@@ -131,7 +134,18 @@ cp .env.example .env.alice
 chmod 600 .env.alice     # macOS and Linux
 ```
 
-Set `PROFILE_NAME` to a name for this file. It is only used on your computer and need not match any account. Then fill in the section of each platform it should use. To leave a platform out, empty all its fields. A platform that is only partly filled in stops the server, which then names the missing fields. So does a file without any platform.
+Set `PROFILE_NAME` to a name for this file. It is only used on your computer and need not match any account. Then fill in the section of each platform it should use. To leave a platform out, empty all its fields.
+
+What happens if something in the file is wrong:
+
+| Problem | Effect |
+|---|---|
+| A setting this server does not know, such as `INSTAGRAM_...` | Ignored, with a warning that names it. A file for a newer version can be used with an older one |
+| A platform is partly filled in, has an invalid value, or has a filled-in setting with its prefix that does not exist, such as a misspelled `THREADS_DAILY_REPLY_LIMIT` | Only this platform is turned off. The same goes for a state folder that cannot be used |
+| No usable platform is left | The server does not start, and names every problem |
+| `PROFILE_NAME` is missing or invalid, a setting appears twice, a line is not `KEY=VALUE`, or other users can read the file | The server does not start |
+
+If a platform is turned off, its tools are missing. The reason is in the server's log and in the instructions the agent gets, so the agent can tell you, and `check` shows it and fails. Correct the file and restart the server.
 
 Write plain `KEY=VALUE` lines without quotes, since Docker would keep the quotes. Then check it:
 
@@ -183,7 +197,7 @@ Publishing media can take several minutes, so allow long tool calls if your clie
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Required for Facebook. The app that made the token. The secret is used to check the token and to sign requests |
 | `FACEBOOK_PAGE_ACCESS_TOKEN` | Required for Facebook. The Page access token |
 
-`--env` is required. There is no default profile, and the server does not look for a `.env` file. If one of these variables is already set in the process environment with a different value, the server refuses to start.
+`--env` is required. There is no default profile, and the server does not look for a `.env` file. If one of the variables above is already set in the process environment with a different value, the server refuses to start.
 
 ## State and token renewal
 
@@ -340,7 +354,7 @@ The Facebook part was tested only on macOS. For the rest, on Linux and Windows, 
 
 ## Security
 
-**Tokens are stored as plain text** in the env file and in the state folder. Anyone who can read them can post as the account. On macOS and Linux, the server creates state that only you can read, and refuses to start if other users can read the env file or state. On Windows it cannot check this. Keep the files inside your user folder, whose permissions protect them. Keep them out of synced and shared folders.
+**Tokens are stored as plain text** in the env file and in the state folder. Anyone who can read them can post as the account. On macOS and Linux, the server creates state that only you can read, and refuses to start if other users can read the env file. If they can read the state of a platform, it turns that platform off. On Windows it cannot check this. Keep the files inside your user folder, whose permissions protect them. Keep them out of synced and shared folders.
 
 Values passed with `docker run --env-file` can be read with `docker inspect` by anyone who controls Docker.
 
