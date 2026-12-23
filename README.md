@@ -91,7 +91,7 @@ Publishing media can take several minutes, so allow long tool calls if your clie
 
 | Variable | Meaning |
 |---|---|
-| `THREADS_ACCOUNT` | Short label. Lower-case letters, digits, `-` and `_` |
+| `THREADS_ACCOUNT` | Short label, for example the Threads username. Lower-case letters, digits, dots, `-` and `_`. In the server name, dots become `-` |
 | `THREADS_USER_ID` | The numeric ID from `me`. A token of any other user is refused |
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | The Threads app ID and secret |
 | `THREADS_ACCESS_TOKEN` | The user access token |

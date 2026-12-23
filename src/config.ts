@@ -95,8 +95,8 @@ function build(values: Values, dataDir: string): Config {
   for (const key of REQUIRED) if (!value(key)) throw bad(`${key} is missing.`);
 
   const account = value("THREADS_ACCOUNT");
-  if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(account) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(account)) {
-    throw bad("THREADS_ACCOUNT must be 1-32 lower-case letters, digits, - or _, start with a letter or digit, and not be a reserved Windows name.");
+  if (!/^(?!.*\.\.)[a-z0-9]([a-z0-9._-]{0,30}[a-z0-9_-])?$/.test(account) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/.test(account)) {
+    throw bad("THREADS_ACCOUNT must be 1-32 lower-case letters, digits, dots, - or _, start with a letter or digit, not end with a dot or contain two in a row, and not be a reserved Windows name.");
   }
   for (const key of ["THREADS_USER_ID", "THREADS_APP_ID"]) {
     if (!/^[1-9][0-9]{0,24}$/.test(value(key))) throw bad(`${key} must be a number.`);

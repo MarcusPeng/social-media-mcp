@@ -44,7 +44,7 @@ test("mistakes in the env file never print the line", () => {
 });
 
 test("account names are safe folder names on every system", () => {
-  for (const name of ["..", "a/b", "a\\b", "Alice", "con", "com1", "nul", "a.b", "a b", "-a", "a".repeat(33)]) {
+  for (const name of ["..", "a/b", "a\\b", "Alice", "con", "com1", "nul", "con.x", "com1.a.b", ".a", "a.", "a..b", ".", "a b", "-a", "a".repeat(33)]) {
     const values = parseEnvFile(readFileSync(writeEnv(tempDir(), "x", ALICE.id, ALICE_TOKEN), "utf8"));
     rejects(() => loadFromProcess("/data", { ...values, THREADS_ACCOUNT: name }), /THREADS_ACCOUNT/);
   }

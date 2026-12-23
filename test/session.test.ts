@@ -177,3 +177,11 @@ test("an expired token gives a clear error", async (t) => {
   fake.now += 31 * DAY;
   assert.equal((await app.call("get_profile")).body["error"], "TOKEN_EXPIRED");
 });
+
+test("a username with dots works as the account label, with hyphens in the server name", async (t) => {
+  const { fake, dir } = setup(t);
+  fake.addToken(ALICE_TOKEN, ALICE);
+  const app = await start(t, fake, writeEnv(dir, "alice.example", ALICE.id, ALICE_TOKEN));
+  assert.equal((await app.call("get_profile")).body["account"], "alice.example");
+  assert.equal(app.client.getServerVersion()?.name, "threads-alice-example");
+});
