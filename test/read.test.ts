@@ -10,11 +10,11 @@ async function setup(t: TestContext) {
   return { fake, app: await start(t, fake, writeEnv(tempDir(), "alice", ALICE.id, ALICE_TOKEN)) };
 }
 
-test("the tools are the eleven of this version", async (t) => {
+test("the tools are the thirteen of this version", async (t) => {
   const { app } = await setup(t);
   const { tools } = await app.client.listTools();
   assert.deepEqual(tools.map(({ name }) => name).sort(), [
-    "delete_post", "get_account_insights", "get_post", "get_post_insights", "get_posts", "get_profile", 
+    "delete_post", "get_account_insights", "get_my_replies", "get_post", "get_post_insights", "get_posts", "get_profile", "get_publishing_limits",
     "get_replies", "get_trending_topics", "manage_reply", "publish_post", "reply_to_post",
   ]);
   assert.ok(tools.every(({ inputSchema }) => inputSchema["additionalProperties"] === false));
@@ -69,6 +69,7 @@ test("pages end where the list ends, also when the last page is full", async (t)
   assert.deepEqual(await pages("get_posts", { limit: 4 }), [["4", "3", "2", "1"]]);
   for (const text of ["a", "b"]) fake.addPost(ALICE, text, post);
   assert.deepEqual(await pages("get_replies", { limit: 1, post_id: post.id }), [["a"], ["b"]]);
+  assert.deepEqual(await pages("get_my_replies", { limit: 1 }), [["b"], ["a"]]);
 });
 
 test("a page can be followed back, and the first page has no previous one", async (t) => {
@@ -99,6 +100,33 @@ test("a page is still returned if the look at the next one fails", async (t) => 
   fake.before = ({ params }) => (params.has("after") ? FakeThreads.error(500, 2, "Try later") : undefined);
   const { body } = await app.call("get_posts");
   assert.deepEqual([body["count"], body["has_more"]], [1, true]);
+});
+
+test("get_my_replies lists only own replies and needs its permission", async (t) => {
+  const { fake, app } = await setup(t);
+  const theirs = fake.addPost(BOB, "Theirs");
+  const mine = fake.addPost(ALICE, "My reply", theirs);
+  fake.addPost(BOB, "Not mine", fake.addPost(ALICE, "My post"));
+  const { body } = await app.call("get_my_replies");
+  assert.deepEqual(body["data"].map(({ id, root_post, replied_to }: any) => [id, root_post, replied_to]), [[mine.id, theirs.id, theirs.id]]);
+  fake.addToken(ALICE_TOKEN, ALICE, { scopes: ["threads_basic"] });
+  const limited = await start(t, fake, writeEnv(tempDir(), "alice", ALICE.id, ALICE_TOKEN));
+  assert.equal((await limited.call("get_my_replies")).body["error"], "MISSING_PERMISSIONS");
+});
+
+test("get_publishing_limits shows each kind, as far as the token allows", async (t) => {
+  const { fake, app } = await setup(t);
+  fake.quota = { posts: 3, replies: 4, deletes: 5 };
+  assert.deepEqual((await app.call("get_publishing_limits")).body["data"], [{
+    quota_usage: 3, config: { quota_total: 250 }, reply_quota_usage: 4, reply_config: { quota_total: 1000 }, delete_quota_usage: 5, delete_config: { quota_total: 100 },
+  }]);
+  assert.deepEqual((await app.call("get_publishing_limits", { kind: "replies" })).body["data"], [{ reply_quota_usage: 4, reply_config: { quota_total: 1000 } }]);
+  fake.addToken(ALICE_TOKEN, ALICE, { scopes: ["threads_basic", "threads_content_publish"] });
+  const limited = await start(t, fake, writeEnv(tempDir(), "alice", ALICE.id, ALICE_TOKEN));
+  const { body } = await limited.call("get_publishing_limits");
+  assert.deepEqual(body["data"], [{ quota_usage: 3, config: { quota_total: 250 } }]);
+  assert.deepEqual(body["missing_permissions"], ["threads_manage_replies", "threads_delete"]);
+  assert.equal((await limited.call("get_publishing_limits", { kind: "deletes" })).body["error"], "MISSING_PERMISSIONS");
 });
 
 test("words that look like credentials do not break a page, and real secrets are removed", async (t) => {

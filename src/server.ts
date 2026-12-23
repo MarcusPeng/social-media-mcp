@@ -7,7 +7,7 @@ import { type Secrets, ToolError } from "./errors.ts";
 import { manageReply, manageSchema } from "./manage.ts";
 import { publish, writeSchemas } from "./publish.ts";
 import {
-  getAccountInsights, getOwnPost, getPostInsights, getPosts, getProfile, getReplies, getTrendingTopics, readSchemas,
+  getAccountInsights, getMyReplies, getOwnPost, getPostInsights, getPosts, getProfile, getPublishingLimits, getReplies, getTrendingTopics, readSchemas,
 } from "./read.ts";
 import type { Sessions } from "./session.ts";
 import type { Store } from "./store.ts";
@@ -70,6 +70,9 @@ export function createServer({ config, store, secrets, sessions, clock }: App): 
   read("get_post", readSchemas.get_post, "Read one post or reply of", async ({ post_id }) => getOwnPost(await sessions.open(), post_id));
   read("get_replies", readSchemas.get_replies, "Read replies under a main post. scope=conversation includes nested replies. The post must belong to", async (args) =>
     getReplies(await sessions.open(), args));
+  read("get_my_replies", readSchemas.get_my_replies, "List replies written by", async (args) => getMyReplies(await sessions.open(), args, clock));
+  read("get_publishing_limits", readSchemas.get_publishing_limits, "Read how many posts, replies and deletions were used in 24 hours, and the totals, for", async (args) =>
+    getPublishingLimits(await sessions.open(), args));
   read("get_trending_topics", readSchemas.get_trending_topics, "Read trending topics of a country. For viewing only, through", async (args) =>
     getTrendingTopics(await sessions.open(), args));
   read("get_post_insights", readSchemas.get_post_insights, "Read metrics of one post of", async (args) => getPostInsights(await sessions.open(), args));

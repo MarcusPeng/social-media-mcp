@@ -112,7 +112,7 @@ test("two real servers over stdio serve two accounts", async (t) => {
   fake.addToken(BOB_TOKEN, BOB);
   const alice = await connect(t, writeEnv(dir, "alice", ALICE.id, ALICE_TOKEN), env);
   const bob = await connect(t, writeEnv(dir, "bob", BOB.id, BOB_TOKEN), env);
-  assert.equal((await alice.client.listTools()).tools.length, 11);
+  assert.equal((await alice.client.listTools()).tools.length, 13);
   assert.equal(alice.client.getServerVersion()?.name, "threads-alice");
   assert.equal(bob.client.getServerVersion()?.name, "threads-bob");
   const [a, b] = await Promise.all([alice.write({ parts: [{ text: "Hi" }] }), bob.write({ parts: [{ text: "Hi" }] })]);

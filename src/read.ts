@@ -36,6 +36,8 @@ export const readSchemas = {
     scope: z.enum(["replies", "conversation", "pending_replies"]).optional().describe("Default replies (top level)"),
     approval_status: z.enum(["pending", "ignored"]).optional().describe("Only with scope=pending_replies. Default both"),
   }),
+  get_my_replies: z.strictObject({ ...page, ...range }),
+  get_publishing_limits: z.strictObject({ kind: z.enum(["posts", "replies", "deletes", "all"]).optional().describe("Default all") }),
   get_trending_topics: z.strictObject({ country_code: z.enum(["BR", "JP", "TW", "US", "VN"]) }),
   get_post_insights: z.strictObject({ post_id: id, metrics: z.array(z.enum(POST_METRICS)).min(1).max(6).optional() }),
   get_account_insights: z.strictObject({
@@ -203,6 +205,29 @@ export async function getReplies(session: Session, args: Args<"get_replies">): P
     if (root !== undefined && root !== args.post_id) return undefined;
     return { ...pick(row, fields), root_post: args.post_id, replied_to: refOf(row["replied_to"]) };
   });
+}
+
+export async function getMyReplies(session: Session, args: Args<"get_my_replies">, clock: Clock): Promise<Json> {
+  requireScopes(session, "threads_read_replies");
+  return readPage(session, "me/replies", { fields: REPLIES, ...timeParams(args, clock) }, args, (row) =>
+    ({ ...own(row, session), root_post: refOf(row["root_post"]), replied_to: refOf(row["replied_to"]) }));
+}
+
+const LIMITS = {
+  posts: { fields: "quota_usage,config", scopes: ["threads_content_publish"] },
+  replies: { fields: "reply_quota_usage,reply_config", scopes: ["threads_content_publish", "threads_manage_replies"] },
+  deletes: { fields: "delete_quota_usage,delete_config", scopes: ["threads_delete"] },
+};
+
+/** With kind=all, limits that the token may not read are left out and their permissions named. */
+export async function getPublishingLimits(session: Session, args: Args<"get_publishing_limits">): Promise<Json> {
+  const kind = args.kind ?? "all";
+  if (kind !== "all") requireScopes(session, ...LIMITS[kind].scopes);
+  const wanted = kind === "all" ? Object.values(LIMITS) : [LIMITS[kind]];
+  const missing = [...new Set(wanted.flatMap(({ scopes }) => scopes))].filter((scope) => !session.scopes.includes(scope));
+  const fields = wanted.filter(({ scopes }) => scopes.every((scope) => session.scopes.includes(scope))).map((limit) => limit.fields).join(",");
+  const data = fields ? rowsOf(await graph("GET", "me/threads_publishing_limit", { fields }, session.token)).map((row) => pick(row, fields)) : [];
+  return { data, ...(missing.length ? { missing_permissions: missing } : {}) };
 }
 
 export async function getTrendingTopics(session: Session, args: Args<"get_trending_topics">): Promise<Json> {
