@@ -6,7 +6,7 @@ An MCP server that lets an agent use social media as **exactly one persona**. To
 - Several agents can act as different personas by each starting their own server. No tool can choose, switch or list personas.
 - Writing tools only preview, unless they are called again with the matching `preview_id`.
 - A lost answer from the platform does not lead to a second post. Repeating the same call finds out what happened.
-- Runs on Node.js 24.12 or newer, or in Docker. Written for macOS, Linux and Windows, but so far only used on macOS.
+- Runs on Node.js 24.12 or newer, or in Docker. The automated tests pass on macOS, Linux and Windows, but real use so far was only on macOS.
 
 This is an unofficial, independent project. It is not affiliated with, made by or endorsed by Meta. You need your own Meta app.
 
@@ -208,7 +208,7 @@ Not yet tried on the real Threads:
 - recovery after a lost answer, and token renewal
 - long lists and high usage
 
-The Docker image has not been built yet, and nothing has been run on Linux or Windows.
+On Linux and Windows, only the automated tests were run. On Windows, the test for file permissions is skipped, because the server cannot check them there. The Docker image was built on Linux, starts, and refuses to run without settings, but was not used with a real account.
 
 ## Security
 
