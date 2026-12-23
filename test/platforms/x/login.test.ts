@@ -25,7 +25,7 @@ function begin(t: TestContext, browser: (address: string, input: PassThrough, fa
   let browsing: unknown;
   const result = login(config, new Secrets(), fake.clock, {
     print: (line) => printed.push(line), input, openBrowser: (address) => (browsing = browser(address, input, fake)),
-  }, options);
+  }, { timeoutMs: 10_000, ...options }); // so that a failing test does not keep the port
   return { fake, config, printed, result, browsing: () => browsing };
 }
 
@@ -93,7 +93,7 @@ test("a wrong account does not replace a login that works", async (t) => {
   const before = logIn(fake, file);
   await assert.rejects(login(configOf(file), new Secrets(), fake.clock, {
     print: () => undefined, input: new PassThrough(), openBrowser: (address) => void fetch(fake.approve(address, ERIN)),
-  }), /Nothing was stored/);
+  }, { timeoutMs: 10_000 }), /Nothing was stored/);
   assert.deepEqual(stored(configOf(file)), before);
 });
 

@@ -119,7 +119,8 @@ test("a profile without X sees no difference", async (t) => {
   const tools = (await app.client.listTools()).tools;
   assert.equal(tools.length, 13);
   assert.ok(!/\bX\b|\bx_/.test(app.client.getInstructions()! + app.log()));
-  assert.equal(app.log().trim(), `social-media-mcp: serving "alice" on Threads (user ID ${ALICE.id})`);
+  // Node.js 24 adds a warning about SQLite.
+  assert.deepEqual(app.log().split(/\r?\n/).filter((line) => line.startsWith("social-media-mcp")), [`social-media-mcp: serving "alice" on Threads (user ID ${ALICE.id})`]);
   assert.equal(existsSync(path.join(dir, "data", "alice", "x")), false);
   const login = await run(["login", "--env", envFile], env);
   assert.deepEqual([login.code, /no X_ field is filled in/.test(login.output)], [1, true]);

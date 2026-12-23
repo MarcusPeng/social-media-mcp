@@ -53,7 +53,7 @@ function waitForCode({ print, input }: Terminal, state: string, port: number, ti
     };
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
-      if (request.method !== "GET" || url.pathname !== "/callback") return void response.writeHead(404).end();
+      if (request.method !== "GET" || url.pathname !== "/callback") return void response.writeHead(404, { connection: "close" }).end();
       const matches = url.searchParams.get("state") === state;
       response.writeHead(matches ? 200 : 400, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", connection: "close" });
       response.end(matches ? "Received. The terminal shows the result. You can close this page.\n" : "This does not belong to the login that is running.\n", () => {
